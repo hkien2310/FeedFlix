@@ -1,0 +1,31 @@
+/**
+ * FeedFlix — content/content.css
+ * Stylesheet được chèn trực tiếp vào youtube.com: Hiển thị viền neon highlight, thay đổi con trỏ chuột.
+ */
+
+/* Lớp phủ viền neon tím khi rê chuột chọn video card đích */
+.feedflix-highlight-target {
+  outline: 3px solid #8b5cf6 !important;
+  outline-offset: 4px !important;
+  border-radius: 12px !important;
+  box-shadow: 0 0 20px rgba(139, 92, 246, 0.65) !important;
+  transition: outline 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  position: relative !important;
+  z-index: 10000 !important;
+}
+
+/* Khi chế độ click-to-select đang hoạt động, đổi con trỏ chuột toàn màn hình */
+body.feedflix-selection-active,
+body.feedflix-selection-active * {
+  cursor: crosshair !important;
+}
+
+/* Host container Shadow DOM: Đảm bảo responsive và không bị bể margin/padding của YouTube */
+.feedflix-mockup-host {
+  display: block !important;
+  width: 100% !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}

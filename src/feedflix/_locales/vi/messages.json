@@ -1,0 +1,83 @@
+{
+  "extName": {
+    "message": "FeedFlix: Hộp cát Thumbnail & CTR YouTube"
+  },
+  "extDescription": {
+    "message": "Xem trước, so sánh và kiểm thử tiêu đề và ảnh thu nhỏ tùy chỉnh trực tiếp trên feed YouTube thật."
+  },
+  "uploadLabel": {
+    "message": "Ảnh Thumbnail Nháp"
+  },
+  "uploadHint": {
+    "message": "Kéo & thả ảnh vào đây hoặc click để tải lên (PNG, JPG, WebP)"
+  },
+  "titlePlaceholder": {
+    "message": "Nhập tiêu đề video của bạn (Tối đa 100 ký tự)..."
+  },
+  "channelPlaceholder": {
+    "message": "Tên kênh của bạn (ví dụ: MrBeast)..."
+  },
+  "viewsPlaceholder": {
+    "message": "Số lượt xem (ví dụ: 250K views hoặc 250N lượt xem)..."
+  },
+  "timePlaceholder": {
+    "message": "Thời gian đăng (ví dụ: 5 hours ago hoặc 5 giờ trước)..."
+  },
+  "injectBtn": {
+    "message": "Chèn Video Mockup vào Feed"
+  },
+  "resetBtn": {
+    "message": "Khôi phục Feed YouTube"
+  },
+  "selectBtn": {
+    "message": "Chọn Video Đích trên Trang"
+  },
+  "selectBtnActive": {
+    "message": "Click chọn video trên trang YouTube..."
+  },
+  "proUnlockedTitle": {
+    "message": "Đã mở khóa FeedFlix Pro"
+  },
+  "proFiltersTitle": {
+    "message": "Bộ lọc Thẩm mỹ Pro"
+  },
+  "blurFilterLabel": {
+    "message": "Squint Test (Làm mờ)"
+  },
+  "grayscaleFilterLabel": {
+    "message": "Độ Tương phản (Trắng đen)"
+  },
+  "mobileFilterLabel": {
+    "message": "Giả lập Mobile (360px)"
+  },
+  "presetTitle": {
+    "message": "Quản lý Preset"
+  },
+  "savePresetBtn": {
+    "message": "Lưu Preset"
+  },
+  "presetNamePlaceholder": {
+    "message": "Nhập tên Preset (ví dụ: Phương án A)..."
+  },
+  "upgradeBtn": {
+    "message": "Nâng cấp bản Pro ($4.99/tháng)"
+  },
+  "activeTabIsNotYouTube": {
+    "message": "Vui lòng mở tab YouTube để chèn video mockup này!"
+  },
+  "swapSuccess": {
+    "message": "Đã chèn video mockup thành công!"
+  },
+  "resetSuccess": {
+    "message": "Đã khôi phục feed YouTube về nguyên bản!"
+  },
+  "presetSaved": {
+    "message": "Đã lưu Preset thành công!"
+  },
+  "selectTargetPrompt": {
+    "message": "Chọn một video trên YouTube để thay thế"
+  },
+  "sandboxBadge": {
+    "message": "Hộp cát FeedFlix"
+  }
+}

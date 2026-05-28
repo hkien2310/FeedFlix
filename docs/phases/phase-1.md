@@ -22,7 +22,7 @@
 ## Layers & Tasks
 
 ### Layer 0 — Foundation (Khung nền tảng - Không dependencies)
-- **Status:** ⬜ Todo
+- **Status:** ✅ Done
 - **Tasks:**
   - **T1.0.1:** Tạo `src/feedflix/manifest.json` cấu hình quyền `activeTab`, `storage`, `sidePanel`, `host_permissions` youtube.com, setup `default_locale` và đăng ký Content Scripts, Background Service Worker.
   - **T1.0.2:** Viết `src/feedflix/background.js` cấu hình `setPanelBehavior` để mở Side Panel khi click icon, và thiết lập message relay trung chuyển.
@@ -34,14 +34,14 @@
   - **T1.0.8:** Chuẩn bị 3 icons 16px, 48px, 128px đặt trong `src/feedflix/icons/`.
 
 ### Layer 1 — Side Panel UI (Giao diện điều khiển - Phụ thuộc Layer 0)
-- **Status:** ⬜ Todo
+- **Status:** ✅ Done
 - **Tasks:**
   - **T1.1.1:** Dựng `src/feedflix/sidepanel/sidepanel.html` với cấu trúc: vùng kéo thả upload thumbnail, ô nhập tiêu đề video, ô nhập metadata (Channel, Views, Time), nút "Inject into Feed" và "Reset Feed".
   - **T1.1.2:** Thiết kế `src/feedflix/sidepanel/sidepanel.css` theo phong cách Dark Mode cao cấp, hiệu ứng Glassmorphism sang trọng, sử dụng font Inter sắc nét, các hiệu ứng hover mượt mà.
   - **T1.1.3:** Viết `src/feedflix/sidepanel/sidepanel.js` để bắt sự kiện upload file chuyển sang base64 lưu vào session storage, gửi tin nhắn `SWAP_THUMBNAIL`/`RESET_FEED` đi, và khởi tạo i18n dịch giao diện Side Panel.
 
 ### Layer 2 — Content Script & Swap Engine (Nhân can thiệp DOM - Phụ thuộc Layer 0 + 1)
-- **Status:** ⬜ Todo
+- **Status:** ✅ Done
 - **Tasks:**
   - **T1.2.1:** Viết `src/feedflix/content/swap-engine.js` xây dựng hàm `findVideoCards()` và `findThumbnail()` sử dụng selectors từ `shared/constants.js`.
   - **T1.2.2:** Viết hàm `injectShadowOverlay(cardElement, mockupData)` để bọc thumbnail & metadata gốc trong một Shadow DOM mỏng, hiển thị mockup mới kèm badge `FeedFlix Sandbox`.

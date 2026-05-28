@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FeedFlix Side Panel</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <div class="panel-container">
+    <!-- Header -->
+    <header class="panel-header">
+      <div class="logo-container">
+        <h1 class="logo-text">FeedFlix <span class="version-badge">v0.1.0</span></h1>
+      </div>
+      <div class="lang-switch-container">
+        <button id="btn-lang" class="btn-icon" title="Switch Language">🌐</button>
+      </div>
+    </header>
+
+    <main class="panel-main">
+      <!-- Section 1: Upload Zone -->
+      <section class="panel-section upload-section">
+        <h2 class="section-title" data-i18n="uploadLabel">Mockup Thumbnail</h2>
+        <div id="upload-zone" class="upload-zone">
+          <input type="file" id="file-thumbnail" accept="image/png, image/jpeg, image/webp" hidden>
+          <div id="upload-prompt" class="upload-prompt">
+            <span class="upload-icon">📤</span>
+            <p data-i18n="uploadHint">Drag & drop image here or click to upload (PNG, JPG, WebP)</p>
+          </div>
+          <div id="upload-preview-container" class="upload-preview-container hidden">
+            <img id="upload-preview" src="" alt="Thumbnail preview">
+            <button id="btn-delete-preview" class="btn-delete" title="Delete Image">❌</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: Metadata Edit -->
+      <section class="panel-section metadata-section">
+        <!-- Video Title -->
+        <div class="input-group">
+          <textarea id="input-title" rows="2" maxlength="100" data-i18n-placeholder="titlePlaceholder"></textarea>
+          <span id="char-counter" class="char-counter">0/100</span>
+        </div>
+
+        <!-- Channel Info -->
+        <div class="input-group">
+          <input type="text" id="input-channel-name" data-i18n-placeholder="channelPlaceholder">
+        </div>
+
+        <!-- Channel Avatar Upload -->
+        <div class="input-group-row">
+          <button id="btn-avatar-upload" class="btn-secondary btn-sm">👤 Upload Avatar</button>
+          <button id="btn-avatar-default" class="btn-link btn-sm">Use original</button>
+          <input type="file" id="file-avatar" accept="image/png, image/jpeg, image/webp" hidden>
+        </div>
+        <div id="avatar-preview-container" class="avatar-preview-container hidden">
+          <img id="avatar-preview" src="" alt="Avatar preview">
+        </div>
+
+        <!-- Metrics (Views & Time) -->
+        <div class="input-row">
+          <div class="input-group flex-1">
+            <input type="text" id="input-views" data-i18n-placeholder="viewsPlaceholder">
+          </div>
+          <div class="input-group flex-1">
+            <input type="text" id="input-time" data-i18n-placeholder="timePlaceholder">
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 3: Action Buttons -->
+      <section class="panel-section action-section">
+        <button id="btn-select-target" class="btn-action btn-select">
+          <span class="btn-icon">🎯</span> <span data-i18n="selectBtn">Select Video Target on Page</span>
+        </button>
+        <button id="btn-inject" class="btn-action btn-primary">
+          <span class="btn-icon">⚡</span> <span data-i18n="injectBtn">Inject Mockup into Feed</span>
+        </button>
+        <button id="btn-reset" class="btn-action btn-danger">
+          <span class="btn-icon">🔄</span> <span data-i18n="resetBtn">Reset YouTube Feed</span>
+        </button>
+      </section>
+
+      <!-- Section 4: Pro Features (Gated switches) -->
+      <section class="panel-section pro-section">
+        <div class="section-header">
+          <h2 class="section-title" data-i18n="proFiltersTitle">Aesthetic Pro Filters</h2>
+          <span class="pro-tag">PRO</span>
+        </div>
+        <div class="filter-controls">
+          <!-- Blur Filter -->
+          <div class="control-row">
+            <span class="control-label" data-i18n="blurFilterLabel">Squint Test (Blur)</span>
+            <label class="switch">
+              <input type="checkbox" id="filter-blur" class="pro-gate">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <!-- Grayscale Filter -->
+          <div class="control-row">
+            <span class="control-label" data-i18n="grayscaleFilterLabel">Value Contrast (Grayscale)</span>
+            <label class="switch">
+              <input type="checkbox" id="filter-grayscale" class="pro-gate">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <!-- Mobile View -->
+          <div class="control-row">
+            <span class="control-label" data-i18n="mobileFilterLabel">Mobile Simulator (360px)</span>
+            <label class="switch">
+              <input type="checkbox" id="filter-mobile" class="pro-gate">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 5: Preset Manager -->
+      <section class="panel-section presets-section">
+        <h2 class="section-title" data-i18n="presetTitle">Preset Manager</h2>
+        <div class="preset-save-container">
+          <input type="text" id="input-preset-name" data-i18n-placeholder="presetNamePlaceholder">
+          <button id="btn-save-preset" class="btn-secondary btn-save" data-i18n="savePresetBtn">Save Preset</button>
+        </div>
+        <div id="presets-list" class="presets-list">
+          <!-- Presets will be dynamically injected here -->
+        </div>
+      </section>
+    </main>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="toast-container"></div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="../shared/storage.js"></script>
+  <script src="../shared/i18n.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

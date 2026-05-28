@@ -230,10 +230,10 @@ Flow: **Task → Pre-Code → Code → Post-Code → Commit**
 ## Phase & Task
 
 - **Current Phase:** Phase 1 — MVP Core (🔄 In Progress)
-- **Current Layer:** Layer 0 — Foundation (🔄 In Progress)
+- **Current Layer:** Layer 3 — Integration Testing (🔄 In Progress)
 - **Implementation Plan:** xem `docs/IMPLEMENTATION_PLAN.md`
 - **Phase details:** xem `docs/phases/phase-1.md`
-- **Tasks:** xem `tasks/layer-0-todo.md`
+- **Tasks:** xem `tasks/layer-3-todo.md`
 - **Scope breakdown:** xem `docs/SCOPE_BREAKDOWN.md`
 
 ### Hierarchy: Plan → Phase → Layer → Task

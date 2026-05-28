@@ -1,0 +1,83 @@
+{
+  "extName": {
+    "message": "FeedFlix: YouTube Thumbnail & CTR Sandbox"
+  },
+  "extDescription": {
+    "message": "Preview, compare, and stress-test custom thumbnails and titles directly in your live YouTube feed."
+  },
+  "uploadLabel": {
+    "message": "Mockup Thumbnail"
+  },
+  "uploadHint": {
+    "message": "Drag & drop image here or click to upload (PNG, JPG, WebP)"
+  },
+  "titlePlaceholder": {
+    "message": "Enter your video title (Max 100 characters)..."
+  },
+  "channelPlaceholder": {
+    "message": "Channel name (e.g. MrBeast)..."
+  },
+  "viewsPlaceholder": {
+    "message": "Views (e.g. 250K views)..."
+  },
+  "timePlaceholder": {
+    "message": "Upload time (e.g. 5 hours ago)..."
+  },
+  "injectBtn": {
+    "message": "Inject Mockup into Feed"
+  },
+  "resetBtn": {
+    "message": "Reset YouTube Feed"
+  },
+  "selectBtn": {
+    "message": "Select Video Target on Page"
+  },
+  "selectBtnActive": {
+    "message": "Click video on YouTube page..."
+  },
+  "proUnlockedTitle": {
+    "message": "FeedFlix Pro Unlocked"
+  },
+  "proFiltersTitle": {
+    "message": "Aesthetic Pro Filters"
+  },
+  "blurFilterLabel": {
+    "message": "Squint Test (Blur)"
+  },
+  "grayscaleFilterLabel": {
+    "message": "Value Contrast (Grayscale)"
+  },
+  "mobileFilterLabel": {
+    "message": "Mobile Simulator (360px)"
+  },
+  "presetTitle": {
+    "message": "Preset Manager"
+  },
+  "savePresetBtn": {
+    "message": "Save Preset"
+  },
+  "presetNamePlaceholder": {
+    "message": "Enter preset name (e.g. Draft A)..."
+  },
+  "upgradeBtn": {
+    "message": "Upgrade to Pro ($4.99/mo)"
+  },
+  "activeTabIsNotYouTube": {
+    "message": "Please navigate to a YouTube tab to inject this mockup!"
+  },
+  "swapSuccess": {
+    "message": "Mockup injected successfully!"
+  },
+  "resetSuccess": {
+    "message": "YouTube feed restored to original!"
+  },
+  "presetSaved": {
+    "message": "Preset saved successfully!"
+  },
+  "selectTargetPrompt": {
+    "message": "Select a video on YouTube to swap"
+  },
+  "sandboxBadge": {
+    "message": "FeedFlix Sandbox"
+  }
+}

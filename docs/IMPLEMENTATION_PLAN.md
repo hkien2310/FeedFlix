@@ -56,9 +56,9 @@
 
 | Layer | Mô tả | Status |
 |-------|--------|--------|
-| **Layer 0** | **Foundation:** Tạo Manifest V3, background.js, locales (i18n), shared utils (storage, constants). | ⬜ Todo |
-| **Layer 1** | **UI:** Dựng Side Panel HTML/CSS (Glassmorphism, dark mode) & Logic file upload base64. | ⬜ Todo |
-| **Layer 2** | **Content Swap:** Nhân Swap Engine, Shadow DOM injector, MutationObserver trên YouTube. | ⬜ Todo |
+| **Layer 0** | **Foundation:** Tạo Manifest V3, background.js, locales (i18n), shared utils (storage, constants). | ✅ Done |
+| **Layer 1** | **UI:** Dựng Side Panel HTML/CSS (Glassmorphism, dark mode) & Logic file upload base64. | ✅ Done |
+| **Layer 2** | **Content Swap:** Nhân Swap Engine, Shadow DOM injector, MutationObserver trên YouTube. | ✅ Done |
 | **Layer 3** | **Integration Test:** Cài đặt Unpacked, chạy checklist liên thông, fix lỗi. | ⬜ Todo |
 
 ---
