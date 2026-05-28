@@ -12,7 +12,33 @@ const FeedFlixEngine = {
   selectedTargetIndex: null, // Lưu chỉ mục card được chọn làm mục tiêu thử nghiệm
 
   /**
-   * Cập nhật văn bản bền bỉ cho các custom elements của Polymer/Lit trên YouTube
+   * Duyệt qua toàn bộ cây DOM của element (bao gồm cả các Shadow DOM) và trả về danh sách phẳng của tất cả các elements.
+   */
+  flattenDOM(element, result = []) {
+    if (!element) return result;
+
+    if (element.nodeType === 1) { // ELEMENT_NODE
+      result.push(element);
+    }
+
+    if (element.shadowRoot) {
+      this.flattenDOM(element.shadowRoot, result);
+    }
+
+    const children = element.children || element.childNodes;
+    if (children) {
+      for (let i = 0; i < children.length; i++) {
+        if (children[i].nodeType === 1 || children[i].nodeType === 11) {
+          this.flattenDOM(children[i], result);
+        }
+      }
+    }
+
+    return result;
+  },
+
+  /**
+   * Cập nhật văn bản bền bỉ cho các custom elements của Polymer/Lit trên YouTube, đệ quy xuyên Shadow DOM.
    */
   forceTextUpdate(element, newText) {
     if (!element) return;
@@ -22,7 +48,7 @@ const FeedFlixEngine = {
       element.setAttribute("data-feedflix-original-text", element.textContent || "");
     }
     
-    // 1. Cập nhật textContent/innerText
+    // 1. Cập nhật textContent/innerText của chính nó
     element.textContent = newText;
     element.innerText = newText;
     
@@ -41,7 +67,32 @@ const FeedFlixEngine = {
       }
     } catch(e) {}
     
-    // 3. Đồng bộ hóa title attribute
+    // 3. Đệ quy đi sâu vào mọi Shadow DOM bên dưới để ghi đè mọi phần tử con hiển thị văn bản!
+    const allInnerElements = this.flattenDOM(element);
+    allInnerElements.forEach(el => {
+      const tagName = el.tagName;
+      if (tagName === "SPAN" || tagName === "A" || tagName === "YT-FORMATTED-STRING" || tagName === "DIV") {
+        if (!el.hasAttribute("data-feedflix-original-text")) {
+          el.setAttribute("data-feedflix-original-text", el.textContent || "");
+        }
+        el.textContent = newText;
+        el.innerText = newText;
+        
+        if (el.hasAttribute("text")) {
+          if (!el.hasAttribute("data-feedflix-original-text-attr")) {
+            el.setAttribute("data-feedflix-original-text-attr", el.getAttribute("text") || "");
+          }
+          el.setAttribute("text", newText);
+        }
+        try {
+          if ('text' in el) {
+            el.text = newText;
+          }
+        } catch(e) {}
+      }
+    });
+
+    // 4. Đồng bộ hóa title attribute
     if (element.hasAttribute("title")) {
       if (!element.hasAttribute("data-feedflix-original-title-attr")) {
         element.setAttribute("data-feedflix-original-title-attr", element.getAttribute("title") || "");
