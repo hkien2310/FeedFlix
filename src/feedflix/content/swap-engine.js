@@ -195,7 +195,10 @@ const FeedFlixEngine = {
           border:1px solid rgba(255,255,255,0.2); box-shadow:0 4px 6px rgba(0,0,0,0.3);
           text-transform:uppercase; letter-spacing:0.05em;
         `;
-        badgeParent.style.position = "relative";
+        const computedStyle = window.getComputedStyle(badgeParent);
+        if (computedStyle.position !== "absolute" && computedStyle.position !== "relative" && computedStyle.position !== "fixed") {
+          badgeParent.style.position = "relative";
+        }
         badgeParent.appendChild(badge);
       }
     }
@@ -217,6 +220,25 @@ const FeedFlixEngine = {
     // 5. THAY THẾ CHANNEL NAME
     const channelEl = cardElement.querySelector(sel.channelName) || 
                       (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.channelName));
+    
+    console.log("[FeedFlix Debug] Channel Swap Lookup:", {
+      configuredSelector: sel.channelName,
+      fallbackSelector: window.YOUTUBE_SELECTORS.fallback ? window.YOUTUBE_SELECTORS.fallback.channelName : null,
+      foundElement: !!channelEl,
+      elementTagName: channelEl ? channelEl.tagName : null,
+      currentTextValue: channelEl ? channelEl.textContent.trim() : null
+    });
+
+    if (!channelEl) {
+      console.warn("[FeedFlix Debug] Could not find channel name element inside card. Listing light DOM anchors:");
+      const allAnchors = Array.from(cardElement.querySelectorAll("a")).map(a => ({
+        href: a.href,
+        text: a.textContent.trim(),
+        outerHTML: a.outerHTML.substring(0, 150)
+      }));
+      console.dir(allAnchors);
+    }
+
     if (channelEl && mockupData.channelName) {
       if (!channelEl.hasAttribute("data-feedflix-original-text")) {
         channelEl.setAttribute("data-feedflix-original-text", channelEl.textContent || "");
@@ -226,6 +248,7 @@ const FeedFlixEngine = {
       }
       channelEl.textContent = mockupData.channelName;
       channelEl.setAttribute("title", mockupData.channelName);
+      console.log(`[FeedFlix Debug] Channel Swap SUCCESS: set channelName to "${mockupData.channelName}"`);
     }
 
     // 6. THAY THẾ AVATAR — dùng ảnh đã phân loại ở bước 2
@@ -252,6 +275,26 @@ const FeedFlixEngine = {
                      cardElement.querySelector(".ytd-video-renderer[id='description-text']") ||
                      cardElement.querySelector("[class*='snippet-text']") ||
                      cardElement.querySelector("[class*='snippet']");
+
+      console.log("[FeedFlix Debug] Description Swap Lookup:", {
+        foundElement: !!descEl,
+        elementTagName: descEl ? descEl.tagName : null,
+        currentTextValue: descEl ? descEl.textContent.trim() : null
+      });
+
+      if (!descEl) {
+        console.warn("[FeedFlix Debug] Could not find description element inside card. Listing elements containing description-like text:");
+        const textElements = Array.from(cardElement.querySelectorAll("yt-formatted-string, span, div"))
+          .filter(el => el.textContent.trim().length > 15)
+          .map(el => ({
+            tagName: el.tagName,
+            id: el.id,
+            className: el.className,
+            text: el.textContent.trim().substring(0, 100)
+          }));
+        console.dir(textElements);
+      }
+
       if (descEl) {
         if (!descEl.hasAttribute("data-feedflix-original-text")) {
           descEl.setAttribute("data-feedflix-original-text", descEl.textContent || "");
@@ -260,6 +303,7 @@ const FeedFlixEngine = {
         if (descEl.setAttribute) {
           descEl.setAttribute("title", mockupData.description);
         }
+        console.log(`[FeedFlix Debug] Description Swap SUCCESS: set description to "${mockupData.description}"`);
       }
     }
 
