@@ -1,15 +1,16 @@
 /**
  * FeedFlix — content/swap-engine.js
- * Nhân can thiệp DOM tối ưu: Shadow DOM overlay builder, MutationObserver, click-to-select.
- * Giải quyết triệt để lỗi Polymer và đè CSS bằng kiến trúc đa bố cục (Responsive Layout Engines).
+ * Nhân can thiệp DOM tối ưu: Direct DOM swap, per-element MutationObserver locks,
+ * CSS background-image fallback, click-to-select.
  */
 
 const FeedFlixEngine = {
-  activeMockup: null, // Lưu mockup hiện tại đang hoạt động để MutationObserver tái sử dụng
+  activeMockup: null,
   observer: null,
   isSelectMode: false,
   hoveredCard: null,
-  selectedTargetIndex: null, // Lưu chỉ mục card được chọn làm mục tiêu thử nghiệm
+  selectedTargetIndex: null,
+  _imgGuards: [], // Danh sách MutationObserver khóa ảnh riêng từng thẻ
 
   /**
    * Xác định loại trang YouTube hiện tại và trả về selectors tương ứng
@@ -34,7 +35,6 @@ const FeedFlixEngine = {
     const sel = this.getSelectors();
     let cards = document.querySelectorAll(sel.card);
     
-    // Fallback nếu không tìm thấy card theo selector chuẩn
     if (cards.length === 0 && window.YOUTUBE_SELECTORS.fallback) {
       cards = document.querySelectorAll(window.YOUTUBE_SELECTORS.fallback.card);
     }
@@ -45,7 +45,7 @@ const FeedFlixEngine = {
   },
 
   /**
-   * Tìm thẻ thumbnail của video card cụ thể
+   * Tìm thẻ thumbnail container
    */
   findThumbnailElement(card) {
     const sel = this.getSelectors();
@@ -69,23 +69,15 @@ const FeedFlixEngine = {
       list.push(element);
     }
 
-    // 1. Duyệt qua Shadow DOM nếu có
     if (element.shadowRoot) {
       this.findAllImagesDeep(element.shadowRoot, list);
     }
 
-    // 2. Duyệt qua con trong Light DOM
-    if (element.children) {
-      for (let i = 0; i < element.children.length; i++) {
-        this.findAllImagesDeep(element.children[i], list);
-      }
-    }
-
-    // 3. Duyệt qua childNodes cho các DocumentFragment của Shadow DOM
-    if (element.childNodes) {
-      for (let i = 0; i < element.childNodes.length; i++) {
-        const node = element.childNodes[i];
-        if (node.nodeType === Node.ELEMENT_NODE) {
+    const children = element.children || element.childNodes;
+    if (children) {
+      for (let i = 0; i < children.length; i++) {
+        const node = children[i];
+        if (node.nodeType === Node.ELEMENT_NODE || node.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
           this.findAllImagesDeep(node, list);
         }
       }
@@ -95,83 +87,319 @@ const FeedFlixEngine = {
   },
 
   /**
-   * Tìm kiếm thẻ IMG đệ quy, đi xuyên qua mọi ranh giới Shadow DOM lồng nhau
+   * Tìm kiếm thẻ IMG đệ quy, đi xuyên qua mọi ranh giới Shadow DOM
    */
   findImage(element) {
     if (!element) return null;
     const images = this.findAllImagesDeep(element);
     if (images.length === 0) return null;
 
-    // Ưu tiên các ảnh chuẩn của YouTube (có id='img', class chứa yt-core-image, hoặc src có thực tế)
     const preferred = images.find(img => 
       img.id === "img" || 
-      img.className.includes("yt-core-image") || 
+      (img.className && img.className.includes && img.className.includes("yt-core-image")) || 
       (img.src && (img.src.startsWith("http") || img.src.startsWith("data:")))
     );
 
     return preferred || images[0];
   },
 
+  // ========================================================================
+  // KHÓA ẢNH: Dùng MutationObserver riêng trên từng <img> để chống Polymer ghi đè
+  // ========================================================================
+
   /**
-   * Tìm các thẻ metadata chứa Views và Upload Time cực kỳ vững chắc bằng nhiều tầng fallback
+   * Khóa src của một thẻ <img> — Polymer không thể ghi đè lại.
+   * Cơ chế: MutationObserver chặn mọi thay đổi "src" attribute và revert ngay lập tức.
+   */
+  lockImageSrc(img, newSrc) {
+    if (!img || !newSrc) return;
+
+    // Lưu original src
+    if (!img.hasAttribute("data-feedflix-original-src")) {
+      img.setAttribute("data-feedflix-original-src", img.getAttribute("src") || img.src || "");
+    }
+    if (img.hasAttribute("srcset") && !img.hasAttribute("data-feedflix-original-srcset")) {
+      img.setAttribute("data-feedflix-original-srcset", img.getAttribute("srcset") || "");
+    }
+
+    // Gán src mới
+    img.removeAttribute("srcset");
+    img.setAttribute("src", newSrc);
+    img.src = newSrc;
+
+    // Dọn dẹp guard cũ nếu có
+    this.unlockImageSrc(img, true);
+
+    // Tạo guard observer riêng cho thẻ img này
+    const guard = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        if (mutation.attributeName === "src") {
+          const currentSrc = img.getAttribute("src");
+          if (currentSrc !== img._feedflixTargetSrc) {
+            console.log("FeedFlix Guard: Polymer tried to revert src! Re-locking...");
+            img.setAttribute("src", img._feedflixTargetSrc);
+            img.src = img._feedflixTargetSrc;
+          }
+        }
+        if (mutation.attributeName === "srcset") {
+          img.removeAttribute("srcset");
+        }
+      }
+    });
+
+    img._feedflixTargetSrc = newSrc;
+    img._feedflixGuard = guard;
+    guard.observe(img, { attributes: true, attributeFilter: ["src", "srcset"] });
+    this._imgGuards.push({ img, guard });
+
+    console.log("FeedFlix: Image src locked to:", newSrc.substring(0, 60) + "...");
+  },
+
+  /**
+   * Mở khóa src của thẻ <img> — cho phép YouTube điều khiển lại.
+   */
+  unlockImageSrc(img, keepOriginal = false) {
+    if (!img) return;
+
+    if (img._feedflixGuard) {
+      img._feedflixGuard.disconnect();
+      delete img._feedflixGuard;
+    }
+    delete img._feedflixTargetSrc;
+
+    // Xóa khỏi danh sách guards
+    this._imgGuards = this._imgGuards.filter(g => g.img !== img);
+
+    if (!keepOriginal) {
+      if (img.hasAttribute("data-feedflix-original-src")) {
+        const originalSrc = img.getAttribute("data-feedflix-original-src");
+        img.setAttribute("src", originalSrc);
+        img.src = originalSrc;
+        img.removeAttribute("data-feedflix-original-src");
+      }
+      if (img.hasAttribute("data-feedflix-original-srcset")) {
+        img.srcset = img.getAttribute("data-feedflix-original-srcset");
+        img.removeAttribute("data-feedflix-original-srcset");
+      }
+    }
+  },
+
+  /**
+   * Mở khóa tất cả ảnh đã bị khóa
+   */
+  unlockAllImages() {
+    const guards = [...this._imgGuards];
+    guards.forEach(({ img, guard }) => {
+      guard.disconnect();
+      delete img._feedflixGuard;
+      delete img._feedflixTargetSrc;
+    });
+    this._imgGuards = [];
+  },
+
+  // ========================================================================
+  // SWAP ẢNH ĐA CHIẾN LƯỢC
+  // ========================================================================
+
+  /**
+   * Swap thumbnail image bằng 3 chiến lược đồng thời
+   */
+  swapThumbnailImage(thumbContainer, newSrc) {
+    if (!thumbContainer || !newSrc) return false;
+    let swapped = false;
+
+    console.log("FeedFlix DEBUG: swapThumbnailImage called. Container:", thumbContainer.tagName, thumbContainer.id || "");
+
+    // === CHIẾN LƯỢC 1: Tìm <img> bên trong (xuyên Shadow DOM) và khóa src ===
+    const img = this.findImage(thumbContainer);
+    if (img) {
+      console.log("FeedFlix DEBUG: Found <img>:", img.id, "| current src:", (img.src || "").substring(0, 80));
+      this.lockImageSrc(img, newSrc);
+      swapped = true;
+    } else {
+      console.warn("FeedFlix DEBUG: NO <img> found inside thumbnail container!");
+    }
+
+    // === CHIẾN LƯỢC 2: Override CSS background-image trên yt-image / yt-img-shadow ===
+    const ytImageEls = thumbContainer.querySelectorAll("yt-image, yt-img-shadow");
+    ytImageEls.forEach(el => {
+      // Lưu original
+      if (!el.hasAttribute("data-feedflix-original-bg")) {
+        el.setAttribute("data-feedflix-original-bg", el.style.backgroundImage || "");
+      }
+      el.style.backgroundImage = `url(${newSrc})`;
+      el.style.backgroundSize = "cover";
+      el.style.backgroundPosition = "center";
+
+      // Cũng thử set src attribute/property trên yt-image element
+      if (!el.hasAttribute("data-feedflix-original-el-src")) {
+        const elSrc = el.getAttribute("src") || "";
+        if (elSrc) el.setAttribute("data-feedflix-original-el-src", elSrc);
+      }
+      try { el.setAttribute("src", newSrc); } catch(e) {}
+      try { el.src = newSrc; } catch(e) {}
+
+      swapped = true;
+      console.log("FeedFlix DEBUG: CSS background-image set on:", el.tagName);
+    });
+
+    // === CHIẾN LƯỢC 3: Override trên thẻ <a id="thumbnail"> link container ===
+    const thumbnailLink = thumbContainer.querySelector("a#thumbnail") || thumbContainer.querySelector("a");
+    if (thumbnailLink) {
+      if (!thumbnailLink.hasAttribute("data-feedflix-original-bg")) {
+        thumbnailLink.setAttribute("data-feedflix-original-bg", thumbnailLink.style.backgroundImage || "");
+      }
+      // Chỉ set nếu chưa swap thành công bằng cách khác
+      if (!swapped) {
+        thumbnailLink.style.backgroundImage = `url(${newSrc})`;
+        thumbnailLink.style.backgroundSize = "cover";
+        thumbnailLink.style.backgroundPosition = "center";
+        console.log("FeedFlix DEBUG: CSS background-image fallback on <a> link.");
+        swapped = true;
+      }
+    }
+
+    console.log("FeedFlix DEBUG: swapThumbnailImage result:", swapped ? "SUCCESS" : "FAILED");
+    return swapped;
+  },
+
+  /**
+   * Khôi phục thumbnail image về trạng thái gốc
+   */
+  restoreThumbnailImage(thumbContainer) {
+    if (!thumbContainer) return;
+
+    // Unlock và khôi phục <img>
+    const img = this.findImage(thumbContainer);
+    if (img) {
+      this.unlockImageSrc(img);
+    }
+
+    // Khôi phục CSS background-image trên yt-image / yt-img-shadow
+    const ytImageEls = thumbContainer.querySelectorAll("yt-image, yt-img-shadow");
+    ytImageEls.forEach(el => {
+      if (el.hasAttribute("data-feedflix-original-bg")) {
+        el.style.backgroundImage = el.getAttribute("data-feedflix-original-bg");
+        el.removeAttribute("data-feedflix-original-bg");
+      } else {
+        el.style.removeProperty("background-image");
+      }
+      el.style.removeProperty("background-size");
+      el.style.removeProperty("background-position");
+
+      if (el.hasAttribute("data-feedflix-original-el-src")) {
+        try { el.setAttribute("src", el.getAttribute("data-feedflix-original-el-src")); } catch(e) {}
+        try { el.src = el.getAttribute("data-feedflix-original-el-src"); } catch(e) {}
+        el.removeAttribute("data-feedflix-original-el-src");
+      }
+    });
+
+    // Khôi phục <a> link
+    const thumbnailLink = thumbContainer.querySelector("a#thumbnail") || thumbContainer.querySelector("a");
+    if (thumbnailLink && thumbnailLink.hasAttribute("data-feedflix-original-bg")) {
+      thumbnailLink.style.backgroundImage = thumbnailLink.getAttribute("data-feedflix-original-bg");
+      thumbnailLink.removeAttribute("data-feedflix-original-bg");
+      thumbnailLink.style.removeProperty("background-size");
+      thumbnailLink.style.removeProperty("background-position");
+    }
+
+    // Gỡ badge
+    const badge = thumbContainer.querySelector(".feedflix-badge");
+    if (badge) badge.remove();
+  },
+
+  /**
+   * Swap avatar image bằng lockImageSrc
+   */
+  swapAvatarImage(cardElement, newSrc) {
+    if (!cardElement || !newSrc) return;
+
+    const sel = this.getSelectors();
+    // Tìm avatar container - ưu tiên #avatar-link, sau đó fallback
+    const avatarContainer = cardElement.querySelector("#avatar-link") ||
+                            cardElement.querySelector("a[href*='/@']") ||
+                            cardElement.querySelector(sel.channelAvatar);
+    
+    if (!avatarContainer) {
+      console.warn("FeedFlix DEBUG: No avatar container found");
+      return;
+    }
+
+    const avatarImg = this.findImage(avatarContainer);
+    if (avatarImg) {
+      console.log("FeedFlix DEBUG: Found avatar <img>:", avatarImg.id, "| src:", (avatarImg.src || "").substring(0, 60));
+      this.lockImageSrc(avatarImg, newSrc);
+    } else {
+      console.warn("FeedFlix DEBUG: No avatar <img> found");
+    }
+  },
+
+  /**
+   * Khôi phục avatar image về trạng thái gốc
+   */
+  restoreAvatarImage(cardElement) {
+    if (!cardElement) return;
+
+    const sel = this.getSelectors();
+    const avatarContainer = cardElement.querySelector("#avatar-link") ||
+                            cardElement.querySelector("a[href*='/@']") ||
+                            cardElement.querySelector(sel.channelAvatar);
+    
+    if (!avatarContainer) return;
+
+    const avatarImg = this.findImage(avatarContainer);
+    if (avatarImg) {
+      this.unlockImageSrc(avatarImg);
+    }
+  },
+
+  // ========================================================================
+  // METADATA HELPERS
+  // ========================================================================
+
+  /**
+   * Tìm các thẻ metadata chứa Views và Upload Time
    */
   findMetadataSpans(card) {
     if (!card) return [];
     
     const sel = this.getSelectors();
     
-    // Tầng 1: Sử dụng selector cấu hình chuẩn
     let spans = card.querySelectorAll(sel.metadataLine);
-    if (spans && spans.length > 0) {
-      return Array.from(spans);
-    }
+    if (spans && spans.length > 0) return Array.from(spans);
 
-    // Tầng 2: Tìm theo container ID #metadata-line
     const metaLine = card.querySelector("#metadata-line");
     if (metaLine) {
       const lineSpans = metaLine.querySelectorAll("span, .inline-metadata-item");
-      if (lineSpans && lineSpans.length > 0) {
-        return Array.from(lineSpans);
-      }
+      if (lineSpans && lineSpans.length > 0) return Array.from(lineSpans);
     }
 
-    // Tầng 3: Tìm theo thẻ ytd-video-meta-block
     const metaBlock = card.querySelector("ytd-video-meta-block");
     if (metaBlock) {
       const blockSpans = metaBlock.querySelectorAll("#metadata-line span, .inline-metadata-item");
-      if (blockSpans && blockSpans.length > 0) {
-        return Array.from(blockSpans);
-      }
+      if (blockSpans && blockSpans.length > 0) return Array.from(blockSpans);
     }
 
-    // Tầng 4: Tìm toàn bộ span chứa text metadata đặc thù
     const allSpans = card.querySelectorAll("span");
     const matched = [];
     allSpans.forEach(span => {
       const text = span.textContent || "";
       if (
-        text.includes("views") || 
-        text.includes("view") || 
-        text.includes("lượt xem") || 
-        text.includes("trước") || 
-        text.includes("ago") || 
-        text.includes("stream") || 
-        text.includes("phát")
+        text.includes("views") || text.includes("view") || 
+        text.includes("lượt xem") || text.includes("trước") || 
+        text.includes("ago") || text.includes("stream") || text.includes("phát")
       ) {
         matched.push(span);
       }
     });
 
-    if (matched.length > 0) {
-      return matched;
-    }
-
-    return [];
+    return matched;
   },
 
-  /**
-   * Áp dụng viền neon bảo vệ mục tiêu được chọn bền vững
-   */
+  // ========================================================================
+  // HIGHLIGHT
+  // ========================================================================
+
   applySelectedHighlight() {
     const targetIndex = this.selectedTargetIndex;
     if (targetIndex === null || targetIndex === undefined) return;
@@ -180,186 +408,102 @@ const FeedFlixEngine = {
     const targetCard = cards[targetIndex];
     if (targetCard) {
       if (!targetCard.classList.contains("feedflix-selected-card")) {
-        // Gỡ highlight khỏi toàn bộ card khác
         cards.forEach((c, idx) => {
-          if (idx !== targetIndex) {
-            c.classList.remove("feedflix-selected-card");
-          }
+          if (idx !== targetIndex) c.classList.remove("feedflix-selected-card");
         });
-        // Thêm highlight cho card được chọn
         targetCard.classList.add("feedflix-selected-card");
       }
     }
   },
 
+  // ========================================================================
+  // INJECT (CHÈN MOCKUP)
+  // ========================================================================
+
   /**
-   * Thay thế (Swap) trực tiếp nội dung trên DOM gốc của YouTube để giữ 100% độ trung thực (font-size, CSS, theme).
+   * Thay thế trực tiếp nội dung trên DOM gốc của YouTube
    */
   injectShadowOverlay(cardElement, mockupData, targetIndex) {
     if (!cardElement) return false;
 
     const sel = this.getSelectors();
 
-    // 1. Cập nhật persistent highlight của card được chọn
+    console.log("FeedFlix: === STARTING INJECT at index #" + targetIndex + " ===");
+    console.log("FeedFlix: mockupData keys:", Object.keys(mockupData));
+    console.log("FeedFlix: has thumbnail?", !!mockupData.thumbnail, "| has avatar?", !!mockupData.channelAvatar);
+
+    // 1. Highlight
     this.selectedTargetIndex = targetIndex;
     this.applySelectedHighlight();
 
-    // 2. Thay thế Thumbnail Image
-    const thumbContainer = cardElement.querySelector(sel.thumbnailContainer);
-    if (thumbContainer) {
-      const img = this.findImage(thumbContainer);
-      if (img) {
-        // Lưu trữ ảnh gốc của img
-        if (!img.hasAttribute("data-feedflix-original-src")) {
-          img.setAttribute("data-feedflix-original-src", img.getAttribute("src") || img.src || "");
-        }
-        if (img.hasAttribute("srcset") && !img.hasAttribute("data-feedflix-original-srcset")) {
-          img.setAttribute("data-feedflix-original-srcset", img.getAttribute("srcset") || img.srcset || "");
-        }
+    // 2. THAY THẾ THUMBNAIL IMAGE (đa chiến lược)
+    if (mockupData.thumbnail) {
+      const thumbContainer = cardElement.querySelector(sel.thumbnailContainer);
+      if (thumbContainer) {
+        this.swapThumbnailImage(thumbContainer, mockupData.thumbnail);
 
-        // Ghi đè thumbnail nháp
-        img.src = mockupData.thumbnail;
-        if (img.srcset) {
-          img.removeAttribute("srcset");
+        // Badge
+        let badge = thumbContainer.querySelector(".feedflix-badge");
+        if (!badge) {
+          badge = document.createElement("div");
+          badge.className = "feedflix-badge";
+          badge.textContent = chrome.i18n.getMessage("sandboxBadge") || "FeedFlix Sandbox";
+          badge.style.cssText = `
+            position: absolute; top: 8px; left: 8px;
+            background: linear-gradient(135deg, #8b5cf6, #ec4899);
+            color: #fff; font-size: 10px; font-weight: 700;
+            padding: 3px 8px; border-radius: 6px;
+            border: 1px solid rgba(255,255,255,0.2);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            text-transform: uppercase; letter-spacing: 0.05em;
+            z-index: 10; pointer-events: none;
+          `;
+          thumbContainer.style.position = "relative";
+          thumbContainer.appendChild(badge);
         }
-
-        // ĐỐI PHÓ POLYMER & LAZY LOADING: Walk up và lưu/ghi đè thuộc tính & thuộc tính JS của phần tử cha
-        let parent = img.parentElement;
-        while (parent && parent !== thumbContainer) {
-          // Lưu original src của parent nếu chưa lưu
-          if (parent.hasAttribute && parent.hasAttribute("src") && !parent.hasAttribute("data-feedflix-original-src")) {
-            parent.setAttribute("data-feedflix-original-src", parent.getAttribute("src") || "");
-          }
-          if (parent.hasAttribute && parent.hasAttribute("srcset") && !parent.hasAttribute("data-feedflix-original-srcset")) {
-            parent.setAttribute("data-feedflix-original-srcset", parent.getAttribute("srcset") || "");
-          }
-          if (parent.src !== undefined && !parent.hasAttribute("data-feedflix-original-src-prop")) {
-            parent.setAttribute("data-feedflix-original-src-prop", parent.src || "");
-          }
-
-          // Ghi đè mockup lên parent
-          if (parent.setAttribute) {
-            if (parent.hasAttribute && parent.hasAttribute("src")) {
-              parent.setAttribute("src", mockupData.thumbnail);
-            }
-            if (parent.hasAttribute && parent.hasAttribute("srcset")) {
-              parent.removeAttribute("srcset");
-            }
-          }
-          if (parent.src !== undefined) {
-            parent.src = mockupData.thumbnail;
-          }
-          parent = parent.parentElement;
-        }
-      }
-
-      // 3. Inject FEEDFLIX SANDBOX Badge
-      let badge = thumbContainer.querySelector(".feedflix-badge");
-      if (!badge) {
-        badge = document.createElement("div");
-        badge.className = "feedflix-badge";
-        badge.textContent = chrome.i18n.getMessage("sandboxBadge") || "FeedFlix Sandbox";
-        
-        // Style badge cực kỳ premium đè lên góc thumbnail
-        badge.style.position = "absolute";
-        badge.style.top = "8px";
-        badge.style.left = "8px";
-        badge.style.background = "linear-gradient(135deg, #8b5cf6, #ec4899)";
-        badge.style.color = "#ffffff";
-        badge.style.fontSize = "10px";
-        badge.style.fontWeight = "700";
-        badge.style.padding = "3px 8px";
-        badge.style.borderRadius = "6px";
-        badge.style.border = "1px solid rgba(255, 255, 255, 0.2)";
-        badge.style.boxShadow = "0 4px 6px rgba(0, 0, 0, 0.3)";
-        badge.style.textTransform = "uppercase";
-        badge.style.letterSpacing = "0.05em";
-        badge.style.zIndex = "10";
-        badge.style.pointerEvents = "none";
-        
-        thumbContainer.style.position = "relative";
-        thumbContainer.appendChild(badge);
+      } else {
+        console.warn("FeedFlix: No thumbnailContainer found with selector:", sel.thumbnailContainer);
       }
     }
 
-    // 4. Thay thế Video Title
-    const titleEl = cardElement.querySelector(sel.title) || 
-                    (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.title));
-    if (titleEl) {
-      if (!titleEl.hasAttribute("data-feedflix-original-text")) {
-        titleEl.setAttribute("data-feedflix-original-text", titleEl.textContent || "");
-      }
-      if (titleEl.hasAttribute("title") && !titleEl.hasAttribute("data-feedflix-original-title-attr")) {
-        titleEl.setAttribute("data-feedflix-original-title-attr", titleEl.getAttribute("title") || "");
-      }
-
-      titleEl.textContent = mockupData.title || "Video Title Mockup";
-      titleEl.setAttribute("title", mockupData.title || "Video Title Mockup");
-    }
-
-    // 5. Thay thế Channel Name
-    const channelEl = cardElement.querySelector(sel.channelName) || 
-                      (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.channelName));
-    if (channelEl) {
-      if (!channelEl.hasAttribute("data-feedflix-original-text")) {
-        channelEl.setAttribute("data-feedflix-original-text", channelEl.textContent || "");
-      }
-      if (channelEl.hasAttribute("title") && !channelEl.hasAttribute("data-feedflix-original-title-attr")) {
-        channelEl.setAttribute("data-feedflix-original-title-attr", channelEl.getAttribute("title") || "");
-      }
-
-      channelEl.textContent = mockupData.channelName || "Channel Name";
-      channelEl.setAttribute("title", mockupData.channelName || "Channel Name");
-    }
-
-    // 6. Thay thế Channel Avatar
-    const avatarImgContainer = cardElement.querySelector(sel.channelAvatar) || 
-                               (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.channelAvatar));
-    if (avatarImgContainer) {
-      const avatarImg = avatarImgContainer.tagName === "IMG" ? avatarImgContainer : this.findImage(avatarImgContainer);
-      if (avatarImg && mockupData.channelAvatar) {
-        if (!avatarImg.hasAttribute("data-feedflix-original-src")) {
-          avatarImg.setAttribute("data-feedflix-original-src", avatarImg.getAttribute("src") || avatarImg.src || "");
+    // 3. THAY THẾ VIDEO TITLE
+    if (mockupData.title) {
+      const titleEl = cardElement.querySelector(sel.title) || 
+                      (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.title));
+      if (titleEl) {
+        if (!titleEl.hasAttribute("data-feedflix-original-text")) {
+          titleEl.setAttribute("data-feedflix-original-text", titleEl.textContent || "");
         }
-        if (avatarImg.hasAttribute("srcset") && !avatarImg.hasAttribute("data-feedflix-original-srcset")) {
-          avatarImg.setAttribute("data-feedflix-original-srcset", avatarImg.getAttribute("srcset") || avatarImg.srcset || "");
+        if (titleEl.hasAttribute("title") && !titleEl.hasAttribute("data-feedflix-original-title-attr")) {
+          titleEl.setAttribute("data-feedflix-original-title-attr", titleEl.getAttribute("title") || "");
         }
-
-        avatarImg.src = mockupData.channelAvatar;
-        if (avatarImg.srcset) {
-          avatarImg.removeAttribute("srcset");
-        }
-
-        // ĐỐI PHÓ POLYMER & LAZY LOADING: Walk up và lưu/ghi đè thuộc tính & thuộc tính JS của phần tử cha
-        let parent = avatarImg.parentElement;
-        while (parent && parent !== avatarImgContainer) {
-          if (parent.hasAttribute && parent.hasAttribute("src") && !parent.hasAttribute("data-feedflix-original-src")) {
-            parent.setAttribute("data-feedflix-original-src", parent.getAttribute("src") || "");
-          }
-          if (parent.hasAttribute && parent.hasAttribute("srcset") && !parent.hasAttribute("data-feedflix-original-srcset")) {
-            parent.setAttribute("data-feedflix-original-srcset", parent.getAttribute("srcset") || "");
-          }
-          if (parent.src !== undefined && !parent.hasAttribute("data-feedflix-original-src-prop")) {
-            parent.setAttribute("data-feedflix-original-src-prop", parent.src || "");
-          }
-
-          if (parent.setAttribute) {
-            if (parent.hasAttribute && parent.hasAttribute("src")) {
-              parent.setAttribute("src", mockupData.channelAvatar);
-            }
-            if (parent.hasAttribute && parent.hasAttribute("srcset")) {
-              parent.removeAttribute("srcset");
-            }
-          }
-          if (parent.src !== undefined) {
-            parent.src = mockupData.channelAvatar;
-          }
-          parent = parent.parentElement;
-        }
+        titleEl.textContent = mockupData.title;
+        titleEl.setAttribute("title", mockupData.title);
       }
     }
 
-    // 7. Thay thế Views & Upload Time
+    // 4. THAY THẾ CHANNEL NAME
+    if (mockupData.channelName) {
+      const channelEl = cardElement.querySelector(sel.channelName) || 
+                        (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.channelName));
+      if (channelEl) {
+        if (!channelEl.hasAttribute("data-feedflix-original-text")) {
+          channelEl.setAttribute("data-feedflix-original-text", channelEl.textContent || "");
+        }
+        if (channelEl.hasAttribute("title") && !channelEl.hasAttribute("data-feedflix-original-title-attr")) {
+          channelEl.setAttribute("data-feedflix-original-title-attr", channelEl.getAttribute("title") || "");
+        }
+        channelEl.textContent = mockupData.channelName;
+        channelEl.setAttribute("title", mockupData.channelName);
+      }
+    }
+
+    // 5. THAY THẾ CHANNEL AVATAR
+    if (mockupData.channelAvatar) {
+      this.swapAvatarImage(cardElement, mockupData.channelAvatar);
+    }
+
+    // 6. THAY THẾ VIEWS & UPLOAD TIME
     const spans = this.findMetadataSpans(cardElement);
     if (spans.length >= 1 && mockupData.views) {
       const viewsSpan = spans[0];
@@ -379,21 +523,20 @@ const FeedFlixEngine = {
     // Đánh dấu card đã được can thiệp
     cardElement.setAttribute("data-feedflix-swapped", "true");
 
-    this.activeMockup = {
-      targetIndex,
-      mockupData,
-      selectors: this.getSelectors()
-    };
-
+    this.activeMockup = { targetIndex, mockupData, selectors: sel };
     this.startDOMObserver();
+
+    console.log("FeedFlix: === INJECT COMPLETE ===");
     return true;
   },
 
-  /**
-   * Khôi phục toàn bộ Feed YouTube về trạng thái nguyên bản
-   */
+  // ========================================================================
+  // RESET (KHÔI PHỤC)
+  // ========================================================================
+
   resetFeed() {
     this.stopDOMObserver();
+    this.unlockAllImages();
     this.activeMockup = null;
     this.selectedTargetIndex = null;
 
@@ -404,40 +547,10 @@ const FeedFlixEngine = {
 
       const sel = this.getSelectors();
 
-      // Khôi phục Thumbnail & Gỡ Badge & Khôi phục parents
+      // Khôi phục Thumbnail
       const thumbContainer = cardElement.querySelector(sel.thumbnailContainer);
       if (thumbContainer) {
-        const img = this.findImage(thumbContainer);
-        if (img) {
-          if (img.hasAttribute("data-feedflix-original-src")) {
-            img.src = img.getAttribute("data-feedflix-original-src");
-            img.removeAttribute("data-feedflix-original-src");
-          }
-          if (img.hasAttribute("data-feedflix-original-srcset")) {
-            img.srcset = img.getAttribute("data-feedflix-original-srcset");
-            img.removeAttribute("data-feedflix-original-srcset");
-          }
-
-          // Khôi phục thuộc tính & thuộc tính JS của các parent
-          let parent = img.parentElement;
-          while (parent && parent !== thumbContainer) {
-            if (parent.hasAttribute && parent.hasAttribute("data-feedflix-original-src")) {
-              parent.setAttribute("src", parent.getAttribute("data-feedflix-original-src"));
-              parent.removeAttribute("data-feedflix-original-src");
-            }
-            if (parent.hasAttribute && parent.hasAttribute("data-feedflix-original-srcset")) {
-              parent.setAttribute("srcset", parent.getAttribute("data-feedflix-original-srcset"));
-              parent.removeAttribute("data-feedflix-original-srcset");
-            }
-            if (parent.hasAttribute && parent.hasAttribute("data-feedflix-original-src-prop")) {
-              parent.src = parent.getAttribute("data-feedflix-original-src-prop");
-              parent.removeAttribute("data-feedflix-original-src-prop");
-            }
-            parent = parent.parentElement;
-          }
-        }
-        const badge = thumbContainer.querySelector(".feedflix-badge");
-        if (badge) badge.remove();
+        this.restoreThumbnailImage(thumbContainer);
       }
 
       // Khôi phục Title
@@ -468,60 +581,26 @@ const FeedFlixEngine = {
         }
       }
 
-      // Khôi phục Channel Avatar & Khôi phục parents
-      const avatarImgContainer = cardElement.querySelector(sel.channelAvatar) || 
-                                 (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.channelAvatar));
-      if (avatarImgContainer) {
-        const avatarImg = avatarImgContainer.tagName === "IMG" ? avatarImgContainer : this.findImage(avatarImgContainer);
-        if (avatarImg) {
-          if (avatarImg.hasAttribute("data-feedflix-original-src")) {
-            avatarImg.src = avatarImg.getAttribute("data-feedflix-original-src");
-            avatarImg.removeAttribute("data-feedflix-original-src");
-          }
-          if (avatarImg.hasAttribute("data-feedflix-original-srcset")) {
-            avatarImg.srcset = avatarImg.getAttribute("data-feedflix-original-srcset");
-            avatarImg.removeAttribute("data-feedflix-original-srcset");
-          }
+      // Khôi phục Avatar
+      this.restoreAvatarImage(cardElement);
 
-          // Khôi phục parent elements
-          let parent = avatarImg.parentElement;
-          while (parent && parent !== avatarImgContainer) {
-            if (parent.hasAttribute && parent.hasAttribute("data-feedflix-original-src")) {
-              parent.setAttribute("src", parent.getAttribute("data-feedflix-original-src"));
-              parent.removeAttribute("data-feedflix-original-src");
-            }
-            if (parent.hasAttribute && parent.hasAttribute("data-feedflix-original-srcset")) {
-              parent.setAttribute("srcset", parent.getAttribute("data-feedflix-original-srcset"));
-              parent.removeAttribute("data-feedflix-original-srcset");
-            }
-            if (parent.hasAttribute && parent.hasAttribute("data-feedflix-original-src-prop")) {
-              parent.src = parent.getAttribute("data-feedflix-original-src-prop");
-              parent.removeAttribute("data-feedflix-original-src-prop");
-            }
-            parent = parent.parentElement;
-          }
-        }
-      }
-
-      // Khôi phục Metadata Spans bằng helper robust mới
+      // Khôi phục Metadata Spans
       const spans = this.findMetadataSpans(cardElement);
       if (spans.length >= 1) {
-        const viewsSpan = spans[0];
-        if (viewsSpan.hasAttribute("data-feedflix-original-text")) {
-          viewsSpan.textContent = viewsSpan.getAttribute("data-feedflix-original-text");
-          viewsSpan.removeAttribute("data-feedflix-original-text");
+        if (spans[0].hasAttribute("data-feedflix-original-text")) {
+          spans[0].textContent = spans[0].getAttribute("data-feedflix-original-text");
+          spans[0].removeAttribute("data-feedflix-original-text");
         }
       }
       if (spans.length >= 2) {
-        const timeSpan = spans[1];
-        if (timeSpan.hasAttribute("data-feedflix-original-text")) {
-          timeSpan.textContent = timeSpan.getAttribute("data-feedflix-original-text");
-          timeSpan.removeAttribute("data-feedflix-original-text");
+        if (spans[1].hasAttribute("data-feedflix-original-text")) {
+          spans[1].textContent = spans[1].getAttribute("data-feedflix-original-text");
+          spans[1].removeAttribute("data-feedflix-original-text");
         }
       }
     });
 
-    // Fallback dọn dẹp các Shadow DOM cũ nếu có chạy song song
+    // Dọn dẹp legacy Shadow DOM hosts
     const hosts = document.querySelectorAll(".feedflix-mockup-host");
     hosts.forEach(host => {
       const container = host.parentNode;
@@ -545,65 +624,50 @@ const FeedFlixEngine = {
     return true;
   },
 
-  /**
-   * Giữ tương thích ngược với API cũ của template
-   */
+  // ========================================================================
+  // BACKWARD COMPAT
+  // ========================================================================
+
   removeMockupFromContainer(containerElement) {
-    // Không dùng Shadow DOM nữa nhưng giữ lại để tương thích ngược nếu cần dọn dẹp
     const existingHost = containerElement.querySelector(".feedflix-mockup-host");
     if (existingHost) existingHost.remove();
   },
 
-  /**
-   * Theo dõi infinite scroll để tự động swap lại nếu YouTube re-render/lazy-load phần tử
-   */
+  // ========================================================================
+  // MUTATION OBSERVER (Infinite scroll & Polymer re-render protection)
+  // ========================================================================
+
   startDOMObserver() {
     if (this.observer) return;
 
     const targetNode = document.querySelector("ytd-browse, ytd-search, #page-manager, body");
     if (!targetNode) return;
 
-    const config = { childList: true, subtree: true };
-    
-    this.observer = new MutationObserver((mutationsList) => {
-      // 1. Bảo vệ viền neon highlight ngay lập tức nếu đã chọn
+    this.observer = new MutationObserver(() => {
+      // 1. Bảo vệ viền neon highlight
       if (this.selectedTargetIndex !== null) {
         this.applySelectedHighlight();
       }
 
-      // 2. Bảo vệ nội dung đã thay thế chống re-render của Polymer
+      // 2. Bảo vệ nội dung đã thay thế
       if (this.activeMockup) {
         const { targetIndex, mockupData } = this.activeMockup;
         const cards = this.findVideoCards();
         const targetCard = cards[targetIndex];
 
-        if (targetCard) {
-          const sel = this.getSelectors();
-          const thumbContainer = targetCard.querySelector(sel.thumbnailContainer);
-          const img = thumbContainer ? this.findImage(thumbContainer) : null;
-          
-          // Kiểm tra xem thẻ đã bị Polymer / Lazy-loader ghi đè ảnh gốc hay chưa
-          // (mockupData luôn chứa ảnh base64 bắt đầu bằng "data:", còn ảnh gốc của YouTube là URL http/https)
-          const needsSwap = !targetCard.hasAttribute("data-feedflix-swapped") || 
-                            (img && img.src && !img.src.startsWith("data:"));
-
-          if (needsSwap) {
-            console.log(`FeedFlix Observer: Re-swapping card on Polymer update at index #${targetIndex}...`);
-            requestAnimationFrame(() => {
-              this.injectShadowOverlay(targetCard, mockupData, targetIndex);
-            });
-          }
+        if (targetCard && !targetCard.hasAttribute("data-feedflix-swapped")) {
+          console.log("FeedFlix Observer: Re-swapping on DOM mutation at index #" + targetIndex);
+          requestAnimationFrame(() => {
+            this.injectShadowOverlay(targetCard, mockupData, targetIndex);
+          });
         }
       }
     });
 
-    this.observer.observe(targetNode, config);
-    console.log("FeedFlix: Direct Swapping MutationObserver active.");
+    this.observer.observe(targetNode, { childList: true, subtree: true });
+    console.log("FeedFlix: MutationObserver active.");
   },
 
-  /**
-   * Tắt MutationObserver
-   */
   stopDOMObserver() {
     if (this.observer) {
       this.observer.disconnect();
@@ -612,9 +676,10 @@ const FeedFlixEngine = {
     }
   },
 
-  /**
-   * Kích hoạt chế độ click-to-select video card trên YouTube
-   */
+  // ========================================================================
+  // CLICK-TO-SELECT MODE
+  // ========================================================================
+
   startSelectMode() {
     if (this.isSelectMode) return;
     this.isSelectMode = true;
@@ -632,9 +697,6 @@ const FeedFlixEngine = {
     console.log("FeedFlix: Click-to-select mode enabled.");
   },
 
-  /**
-   * Tắt chế độ click-to-select
-   */
   stopSelectMode() {
     if (!this.isSelectMode) return;
     this.isSelectMode = false;
@@ -687,10 +749,9 @@ const FeedFlixEngine = {
       const targetIndex = cards.indexOf(card);
 
       if (targetIndex !== -1) {
-        // Lưu và áp dụng viền neon bảo vệ mục tiêu được chọn ngay lập tức!
         this.selectedTargetIndex = targetIndex;
         this.applySelectedHighlight();
-        this.startDOMObserver(); // Kích hoạt bộ bảo vệ MutationObserver ngay lập tức!
+        this.startDOMObserver();
 
         const sel = this.getSelectors();
         const titleEl = card.querySelector(sel.title) || card.querySelector(window.YOUTUBE_SELECTORS.fallback.title);
@@ -699,7 +760,6 @@ const FeedFlixEngine = {
         const originalTitle = titleEl ? titleEl.textContent.trim() : "";
         const originalChannel = channelEl ? channelEl.textContent.trim() : "";
 
-        // Trích xuất views và upload time nguyên bản của card
         const spans = this.findMetadataSpans(card);
         const originalViews = spans.length >= 1 ? spans[0].textContent.trim() : "";
         const originalUploadTime = spans.length >= 2 ? spans[1].textContent.trim() : "";
