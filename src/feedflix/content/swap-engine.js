@@ -9,6 +9,7 @@ const FeedFlixEngine = {
   observer: null,
   isSelectMode: false,
   hoveredCard: null,
+  selectedTargetIndex: null, // Lưu chỉ mục card được chọn làm mục tiêu thử nghiệm
 
   /**
    * Xác định loại trang YouTube hiện tại và trả về selectors tương ứng
@@ -59,6 +60,55 @@ const FeedFlixEngine = {
   },
 
   /**
+   * Tìm kiếm thẻ IMG đệ quy, có khả năng đi xuyên qua ranh giới Shadow DOM (Polymer custom elements như yt-img-shadow)
+   */
+  findImage(element) {
+    if (!element) return null;
+    if (element.tagName === "IMG") return element;
+
+    // Tìm trong Light DOM trước
+    let img = element.querySelector("img");
+    if (img) return img;
+
+    // Nếu phần tử có Shadow Root (Web Component như yt-img-shadow)
+    if (element.shadowRoot) {
+      img = this.findImage(element.shadowRoot);
+      if (img) return img;
+    }
+
+    // Duyệt qua các phần tử con
+    for (let i = 0; i < element.children.length; i++) {
+      img = this.findImage(element.children[i]);
+      if (img) return img;
+    }
+
+    return null;
+  },
+
+  /**
+   * Áp dụng viền neon bảo vệ mục tiêu được chọn bền vững
+   */
+  applySelectedHighlight() {
+    const targetIndex = this.selectedTargetIndex;
+    if (targetIndex === null || targetIndex === undefined) return;
+
+    const cards = this.findVideoCards();
+    const targetCard = cards[targetIndex];
+    if (targetCard) {
+      if (!targetCard.classList.contains("feedflix-selected-card")) {
+        // Gỡ highlight khỏi toàn bộ card khác
+        cards.forEach((c, idx) => {
+          if (idx !== targetIndex) {
+            c.classList.remove("feedflix-selected-card");
+          }
+        });
+        // Thêm highlight cho card được chọn
+        targetCard.classList.add("feedflix-selected-card");
+      }
+    }
+  },
+
+  /**
    * Thay thế (Swap) trực tiếp nội dung trên DOM gốc của YouTube để giữ 100% độ trung thực (font-size, CSS, theme).
    */
   injectShadowOverlay(cardElement, mockupData, targetIndex) {
@@ -67,14 +117,13 @@ const FeedFlixEngine = {
     const sel = this.getSelectors();
 
     // 1. Cập nhật persistent highlight của card được chọn
-    const allCards = this.findVideoCards();
-    allCards.forEach(c => c.classList.remove("feedflix-selected-card"));
-    cardElement.classList.add("feedflix-selected-card");
+    this.selectedTargetIndex = targetIndex;
+    this.applySelectedHighlight();
 
     // 2. Thay thế Thumbnail Image
     const thumbContainer = cardElement.querySelector(sel.thumbnailContainer);
     if (thumbContainer) {
-      const img = thumbContainer.querySelector("img");
+      const img = this.findImage(thumbContainer);
       if (img) {
         // Lưu trữ ảnh gốc
         if (!img.hasAttribute("data-feedflix-original-src")) {
@@ -151,19 +200,22 @@ const FeedFlixEngine = {
     }
 
     // 6. Thay thế Channel Avatar
-    const avatarImg = cardElement.querySelector(sel.channelAvatar) || 
-                      (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.channelAvatar));
-    if (avatarImg && mockupData.channelAvatar) {
-      if (!avatarImg.hasAttribute("data-feedflix-original-src")) {
-        avatarImg.setAttribute("data-feedflix-original-src", avatarImg.src || "");
-      }
-      if (avatarImg.hasAttribute("srcset") && !avatarImg.hasAttribute("data-feedflix-original-srcset")) {
-        avatarImg.setAttribute("data-feedflix-original-srcset", avatarImg.srcset || "");
-      }
+    const avatarImgContainer = cardElement.querySelector(sel.channelAvatar) || 
+                               (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.channelAvatar));
+    if (avatarImgContainer) {
+      const avatarImg = avatarImgContainer.tagName === "IMG" ? avatarImgContainer : this.findImage(avatarImgContainer);
+      if (avatarImg && mockupData.channelAvatar) {
+        if (!avatarImg.hasAttribute("data-feedflix-original-src")) {
+          avatarImg.setAttribute("data-feedflix-original-src", avatarImg.src || "");
+        }
+        if (avatarImg.hasAttribute("srcset") && !avatarImg.hasAttribute("data-feedflix-original-srcset")) {
+          avatarImg.setAttribute("data-feedflix-original-srcset", avatarImg.srcset || "");
+        }
 
-      avatarImg.src = mockupData.channelAvatar;
-      if (avatarImg.srcset) {
-        avatarImg.removeAttribute("srcset");
+        avatarImg.src = mockupData.channelAvatar;
+        if (avatarImg.srcset) {
+          avatarImg.removeAttribute("srcset");
+        }
       }
     }
 
@@ -203,6 +255,7 @@ const FeedFlixEngine = {
   resetFeed() {
     this.stopDOMObserver();
     this.activeMockup = null;
+    this.selectedTargetIndex = null;
 
     const cards = this.findVideoCards();
     cards.forEach(cardElement => {
@@ -214,7 +267,7 @@ const FeedFlixEngine = {
       // Khôi phục Thumbnail & Gỡ Badge
       const thumbContainer = cardElement.querySelector(sel.thumbnailContainer);
       if (thumbContainer) {
-        const img = thumbContainer.querySelector("img");
+        const img = this.findImage(thumbContainer);
         if (img) {
           if (img.hasAttribute("data-feedflix-original-src")) {
             img.src = img.getAttribute("data-feedflix-original-src");
@@ -258,16 +311,19 @@ const FeedFlixEngine = {
       }
 
       // Khôi phục Channel Avatar
-      const avatarImg = cardElement.querySelector(sel.channelAvatar) || 
-                        (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.channelAvatar));
-      if (avatarImg) {
-        if (avatarImg.hasAttribute("data-feedflix-original-src")) {
-          avatarImg.src = avatarImg.getAttribute("data-feedflix-original-src");
-          avatarImg.removeAttribute("data-feedflix-original-src");
-        }
-        if (avatarImg.hasAttribute("data-feedflix-original-srcset")) {
-          avatarImg.srcset = avatarImg.getAttribute("data-feedflix-original-srcset");
-          avatarImg.removeAttribute("data-feedflix-original-srcset");
+      const avatarImgContainer = cardElement.querySelector(sel.channelAvatar) || 
+                                 (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.channelAvatar));
+      if (avatarImgContainer) {
+        const avatarImg = avatarImgContainer.tagName === "IMG" ? avatarImgContainer : this.findImage(avatarImgContainer);
+        if (avatarImg) {
+          if (avatarImg.hasAttribute("data-feedflix-original-src")) {
+            avatarImg.src = avatarImg.getAttribute("data-feedflix-original-src");
+            avatarImg.removeAttribute("data-feedflix-original-src");
+          }
+          if (avatarImg.hasAttribute("data-feedflix-original-srcset")) {
+            avatarImg.srcset = avatarImg.getAttribute("data-feedflix-original-srcset");
+            avatarImg.removeAttribute("data-feedflix-original-srcset");
+          }
         }
       }
 
@@ -334,15 +390,18 @@ const FeedFlixEngine = {
     const config = { childList: true, subtree: true };
     
     this.observer = new MutationObserver((mutationsList) => {
-      if (!this.activeMockup) return;
+      // 1. Bảo vệ viền neon highlight ngay lập tức nếu đã chọn
+      if (this.selectedTargetIndex !== null) {
+        this.applySelectedHighlight();
+      }
 
-      const { targetIndex, mockupData } = this.activeMockup;
-      const cards = this.findVideoCards();
-      const targetCard = cards[targetIndex];
+      // 2. Bảo vệ nội dung đã thay thế
+      if (this.activeMockup) {
+        const { targetIndex, mockupData } = this.activeMockup;
+        const cards = this.findVideoCards();
+        const targetCard = cards[targetIndex];
 
-      if (targetCard) {
-        // Nếu phần tử bị YouTube re-render làm mất dấu hiệu feedflix-swapped
-        if (!targetCard.hasAttribute("data-feedflix-swapped")) {
+        if (targetCard && !targetCard.hasAttribute("data-feedflix-swapped")) {
           console.log(`FeedFlix Observer: Re-swapping card on infinite scroll at index #${targetIndex}...`);
           requestAnimationFrame(() => {
             this.injectShadowOverlay(targetCard, mockupData, targetIndex);
@@ -441,6 +500,11 @@ const FeedFlixEngine = {
       const targetIndex = cards.indexOf(card);
 
       if (targetIndex !== -1) {
+        // Lưu và áp dụng viền neon bảo vệ mục tiêu được chọn ngay lập tức!
+        this.selectedTargetIndex = targetIndex;
+        this.applySelectedHighlight();
+        this.startDOMObserver(); // Kích hoạt bộ bảo vệ MutationObserver ngay lập tức!
+
         const sel = this.getSelectors();
         const titleEl = card.querySelector(sel.title) || card.querySelector(window.YOUTUBE_SELECTORS.fallback.title);
         const channelEl = card.querySelector(sel.channelName) || card.querySelector(window.YOUTUBE_SELECTORS.fallback.channelName);
