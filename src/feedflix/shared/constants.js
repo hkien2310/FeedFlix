@@ -1,37 +1,41 @@
 /**
  * FeedFlix — shared/constants.js
  * Tập trung các selectors DOM của YouTube nhằm đảm bảo khả năng cập nhật độc lập nếu YouTube thay đổi UI.
+ * 
+ * CẬP NHẬT 2026-05: YouTube đã migrate sang "Lockup View Model" components.
+ * Cũ: ytd-thumbnail > a#thumbnail > yt-img-shadow > img
+ * Mới: a.ytLockupViewModelContentImage > img (hoặc yt-thumbnail-view-model)
  */
 
 const YOUTUBE_SELECTORS = {
   // Trang chủ (Grid chính)
   home: {
     card: "ytd-rich-item-renderer",
-    title: "#video-title, #video-title-link",
-    thumbnailContainer: "ytd-thumbnail, #thumbnail",
+    title: "#video-title, #video-title-link, h3 a",
+    thumbnailContainer: "ytd-thumbnail, #thumbnail, yt-thumbnail-view-model, a.ytLockupViewModelContentImage",
     thumbnailImg: "img#img, img.yt-core-image, img",
-    channelName: "ytd-channel-name #text, #channel-name #text",
-    channelAvatar: "#avatar-link img, yt-img-shadow #img, img",
-    metadataLine: "#metadata-line span"
+    channelName: "ytd-channel-name #text, #channel-name #text, yt-formatted-string#text",
+    channelAvatar: "#avatar-link img, yt-img-shadow #img, yt-image img, img",
+    metadataLine: "#metadata-line span, .ytd-video-meta-block span"
   },
   // Trang kết quả tìm kiếm
   search: {
     card: "ytd-video-renderer",
     title: "#video-title, h3 a",
-    thumbnailContainer: "ytd-thumbnail, #thumbnail",
+    thumbnailContainer: "ytd-thumbnail, #thumbnail, yt-thumbnail-view-model, a.ytLockupViewModelContentImage",
     thumbnailImg: "img#img, img.yt-core-image, img",
-    channelName: "ytd-channel-name #text, #channel-name #text",
-    channelAvatar: "#avatar-link img, yt-img-shadow #img, img",
+    channelName: "ytd-channel-name #text, #channel-name #text, yt-formatted-string#text",
+    channelAvatar: "#avatar-link img, yt-img-shadow #img, yt-image img, img",
     metadataLine: "#metadata-line span"
   },
   // Cột đề xuất bên phải (khi đang xem video)
   sidebar: {
     card: "ytd-compact-video-renderer",
     title: "#video-title, span#video-title",
-    thumbnailContainer: "ytd-thumbnail, #thumbnail",
+    thumbnailContainer: "ytd-thumbnail, #thumbnail, yt-thumbnail-view-model, a.ytLockupViewModelContentImage",
     thumbnailImg: "img#img, img.yt-core-image, img",
-    channelName: "ytd-channel-name #text, #channel-name #text",
-    channelAvatar: "yt-img-shadow #img, img",
+    channelName: "ytd-channel-name #text, #channel-name #text, yt-formatted-string#text",
+    channelAvatar: "yt-img-shadow #img, yt-image img, img",
     metadataLine: "#metadata-line span"
   },
   // Bộ fallback thông minh nếu YouTube thay đổi cấu trúc hoàn toàn

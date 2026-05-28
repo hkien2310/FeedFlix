@@ -121,10 +121,39 @@ const FeedFlixEngine = {
     this.applySelectedHighlight();
 
     // 2. Thay thế Thumbnail Image
-    const thumbContainer = cardElement.querySelector(sel.thumbnailContainer);
+    console.log("🔍 FeedFlix DEBUG [2]: thumbnailContainer selector =", sel.thumbnailContainer);
+    let thumbContainer = cardElement.querySelector(sel.thumbnailContainer);
+    console.log("🔍 FeedFlix DEBUG [2]: thumbContainer found?", !!thumbContainer, thumbContainer?.tagName, thumbContainer?.id);
+    
+    // FALLBACK: YouTube 2025+ dùng Lockup View Model — tìm bằng nhiều cách
+    if (!thumbContainer) {
+      // Thử tìm bằng class chứa "thumbnail" hoặc "Thumbnail"
+      thumbContainer = cardElement.querySelector("[class*='ockupViewModelContentImage']") ||
+                       cardElement.querySelector("[class*='thumbnail']") ||
+                       cardElement.querySelector("a[href] > img")?.parentElement;
+      console.log("🔍 FeedFlix DEBUG [2]: FALLBACK thumbContainer?", !!thumbContainer, thumbContainer?.tagName, thumbContainer?.className?.substring?.(0, 50));
+    }
+    
+    // ULTIMATE FALLBACK: Không tìm được container → dùng chính card làm container
+    if (!thumbContainer) {
+      // Tìm bất kỳ img nào có src chứa ytimg.com (thumbnail YouTube)
+      const ytImg = cardElement.querySelector("img[src*='ytimg.com'], img[src*='i.ytimg'], img");
+      if (ytImg) {
+        thumbContainer = ytImg.parentElement;
+        console.log("🔍 FeedFlix DEBUG [2]: ULTIMATE FALLBACK via img parent:", thumbContainer?.tagName, thumbContainer?.className?.substring?.(0, 50));
+      } else {
+        // Log diagnostic
+        const childTags = Array.from(cardElement.querySelectorAll("*")).slice(0, 40).map(el => el.tagName.toLowerCase());
+        console.warn("🔍 FeedFlix DIAGNOSTIC: NO thumbnail found! Child tags:", [...new Set(childTags)]);
+        console.warn("🔍 FeedFlix DIAGNOSTIC: card outerHTML:", cardElement.outerHTML.substring(0, 300));
+      }
+    }
     if (thumbContainer) {
       const img = this.findImage(thumbContainer);
+      console.log("🔍 FeedFlix DEBUG [2]: findImage result?", !!img, img?.tagName, img?.id);
+      console.log("🔍 FeedFlix DEBUG [2]: mockupData.thumbnail exists?", !!mockupData.thumbnail, "type:", typeof mockupData.thumbnail, "len:", (mockupData.thumbnail||"").length);
       if (img) {
+        console.log("🔍 FeedFlix DEBUG [2]: img BEFORE src =", (img.src || "").substring(0, 80));
         // Lưu trữ ảnh gốc
         if (!img.hasAttribute("data-feedflix-original-src")) {
           img.setAttribute("data-feedflix-original-src", img.src || "");
@@ -138,6 +167,12 @@ const FeedFlixEngine = {
         if (img.srcset) {
           img.removeAttribute("srcset");
         }
+        console.log("🔍 FeedFlix DEBUG [2]: img AFTER src =", (img.src || "").substring(0, 80));
+        // Kiểm tra 100ms sau xem Polymer có ghi đè lại không
+        const checkImg = img;
+        setTimeout(() => {
+          console.log("🔍 FeedFlix DEBUG [2]: img 100ms LATER src =", (checkImg.src || "").substring(0, 80));
+        }, 100);
       }
 
       // 3. Inject FEEDFLIX SANDBOX Badge
