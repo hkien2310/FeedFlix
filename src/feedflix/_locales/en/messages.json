@@ -79,5 +79,8 @@
   },
   "sandboxBadge": {
     "message": "FeedFlix Sandbox"
+  },
+  "noPresets": {
+    "message": "No presets saved."
   }
 }

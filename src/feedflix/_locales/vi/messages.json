@@ -79,5 +79,8 @@
   },
   "sandboxBadge": {
     "message": "Hộp cát FeedFlix"
+  },
+  "noPresets": {
+    "message": "Chưa có Preset nào."
   }
 }

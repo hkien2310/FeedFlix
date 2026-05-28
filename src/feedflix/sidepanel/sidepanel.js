@@ -4,9 +4,21 @@
  */
 
 document.addEventListener("DOMContentLoaded", async () => {
-  // 1. Tự động dịch giao diện Side Panel bằng i18n
+  // 1. Khởi tạo bộ dịch động và dịch DOM
   if (typeof FeedFlixI18n !== "undefined") {
+    await FeedFlixI18n.init();
     FeedFlixI18n.translateDOM();
+  }
+
+  // Helper hàm lấy dịch thuật cục bộ động
+  function getTranslation(key, fallback = "") {
+    if (typeof FeedFlixI18n !== "undefined") {
+      return FeedFlixI18n.getMessage(key) || fallback;
+    }
+    if (typeof chrome !== "undefined" && chrome.i18n) {
+      return chrome.i18n.getMessage(key) || fallback;
+    }
+    return fallback;
   }
 
   // --- KẾT NỐI PORT ĐỂ PHÁT HIỆN KHI ĐÓNG SIDE PANEL ---
@@ -175,7 +187,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // --- LOGIC 3: SELECT TARGET ON PAGE ---
   elBtnSelectTarget.addEventListener("click", async () => {
     elBtnSelectTarget.classList.add("active");
-    const activeText = chrome.i18n.getMessage("selectBtnActive") || "Click video on YouTube page...";
+    const activeText = getTranslation("selectBtnActive", "Click video on YouTube page...");
     elBtnSelectTarget.querySelector("span:not(.btn-icon)").textContent = activeText;
     
     try {
@@ -193,7 +205,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function resetSelectTargetButton() {
     elBtnSelectTarget.classList.remove("active");
-    const originalText = chrome.i18n.getMessage("selectBtn") || "Select Video Target on Page";
+    const originalText = getTranslation("selectBtn", "Select Video Target on Page");
     elBtnSelectTarget.querySelector("span:not(.btn-icon)").textContent = originalText;
   }
 
@@ -229,9 +241,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
 
       if (response && response.status === "success") {
-        showToast(chrome.i18n.getMessage("swapSuccess") || "Mockup injected successfully!", "success");
+        showToast(getTranslation("swapSuccess", "Mockup injected successfully!"), "success");
       } else {
-        handleRelayError(response ? response.message : "Unknow error");
+        handleRelayError(response ? response.message : "Unknown error");
       }
     } catch (err) {
       console.error(err);
@@ -244,7 +256,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       const response = await chrome.runtime.sendMessage({ action: "RESET_FEED" });
       if (response && response.status === "success") {
-        showToast(chrome.i18n.getMessage("resetSuccess") || "YouTube feed restored!", "success");
+        showToast(getTranslation("resetSuccess", "YouTube feed restored!"), "success");
         await FeedFlixStorage.setSession("mockup_target_index", 0);
         
         // Reset toàn bộ filter check-boxes trên Side Panel
@@ -286,10 +298,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // --- LOGIC 7: DỊCH NGÔN NGỮ CHROME ---
-  elBtnLang.addEventListener("click", () => {
-    const viMsg = "Giao diện FeedFlix tự động thay đổi theo ngôn ngữ hiển thị hệ thống của trình duyệt Chrome (English / Tiếng Việt).";
-    const enMsg = "FeedFlix interface dynamically adapts to your Chrome browser display language (English / Tiếng Việt).";
-    showToast(chrome.i18n.getUILanguage().startsWith("vi") ? viMsg : enMsg, "info");
+  elBtnLang.addEventListener("click", async () => {
+    if (typeof FeedFlixI18n !== "undefined") {
+      const currentLang = FeedFlixI18n.currentLocale;
+      const newLang = currentLang === "en" ? "vi" : "en";
+      await FeedFlixI18n.setLocale(newLang);
+      
+      // Vẽ lại Presets để dịch chữ placeholder nếu rỗng
+      await renderPresets();
+      
+      const successMsg = newLang === "vi" ? "Đã chuyển sang Tiếng Việt!" : "Switched to English!";
+      showToast(successMsg, "success");
+    }
   });
 
   // --- LOGIC 8: LẮNG NGHE CHỌN MỤC TIÊU TỪ TAB YOUTUBE ---
@@ -388,7 +408,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       elProTag.textContent = "ACTIVE";
       elProTag.style.background = "linear-gradient(135deg, #10b981, #059669)";
       elProTag.style.boxShadow = "0 2px 4px rgba(16, 185, 129, 0.3)";
-      elHeaderTitle.textContent = chrome.i18n.getMessage("proUnlockedTitle") || "FeedFlix Pro Active";
+      elHeaderTitle.textContent = getTranslation("proUnlockedTitle", "FeedFlix Pro Active");
       
       // Mở khóa checkbox toggles
       elGates.forEach(el => el.disabled = false);
@@ -401,7 +421,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       // 2. Nếu là bản Free
       elGates.forEach(el => {
         el.disabled = true;
-        // Bắt bắt sự kiện click ở capture phase để ngăn toggle và gợi ý nâng cấp
+        // Bắt sự kiện click ở capture phase để ngăn toggle và gợi ý nâng cấp
         el.parentNode.parentNode.addEventListener("click", handleProGateClick, true);
       });
 
@@ -413,7 +433,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         btnUpgrade.style.marginTop = "14px";
         btnUpgrade.style.background = "linear-gradient(135deg, #ec4899, #8b5cf6)";
         btnUpgrade.style.boxShadow = "0 0 15px rgba(236, 72, 153, 0.4)";
-        btnUpgrade.innerHTML = `<span class="btn-icon">💎</span> <span>${chrome.i18n.getMessage("upgradeBtn") || "Upgrade to Pro ($4.99)"}</span>`;
+        btnUpgrade.innerHTML = `<span class="btn-icon">💎</span> <span>${getTranslation("upgradeBtn", "Upgrade to Pro ($4.99)")}</span>`;
         
         btnUpgrade.addEventListener("click", () => {
           if (extpay) {
@@ -432,7 +452,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function handleProGateClick(e) {
     e.preventDefault();
     e.stopPropagation();
-    const upgradeMsg = chrome.i18n.getMessage("upgradeBtn") || "Nâng cấp Pro để mở khóa các bộ lọc thẩm mỹ cao cấp!";
+    const upgradeMsg = getTranslation("upgradeBtn", "Nâng cấp Pro để mở khóa các bộ lọc thẩm mỹ cao cấp!");
     showToast(`🔒 ${upgradeMsg}`, "error");
   }
 
@@ -475,7 +495,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function handleRelayError(msg) {
     if (msg === "activeTabIsNotYouTube" || msg.includes("Could not establish connection")) {
-      const localizedError = chrome.i18n.getMessage("activeTabIsNotYouTube") || "Vui lòng mở tab YouTube trước khi thực hiện hành động này!";
+      const localizedError = getTranslation("activeTabIsNotYouTube", "Please open a YouTube tab before performing this action!");
       showToast(localizedError, "error");
     } else {
       showToast(`Lỗi: ${msg}`, "error");
@@ -522,7 +542,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     elPresetsList.innerHTML = "";
     
     if (presets.length === 0) {
-      elPresetsList.innerHTML = `<p class="char-counter" style="text-align:center; padding:10px;">Chưa có Preset nào.</p>`;
+      const emptyText = getTranslation("noPresets", "No presets saved.");
+      elPresetsList.innerHTML = `<p class="char-counter" style="text-align:center; padding:10px;">${emptyText}</p>`;
       return;
     }
 
@@ -530,11 +551,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       const elItem = document.createElement("div");
       elItem.className = "preset-item";
       elItem.innerHTML = `
-        <span class="preset-name">${preset.name}</span>
-        <button class="btn-preset-delete" title="Xóa">✕</button>
+        <div class="preset-info">
+          <span class="preset-name">${preset.name}</span>
+          <span class="preset-meta-title">${preset.title ? preset.title.substring(0, 30) + '...' : ''}</span>
+        </div>
+        <div class="preset-actions">
+          <button class="btn-preset-use" title="Apply Preset">⚡ Apply</button>
+          <button class="btn-preset-delete" title="Delete">✕</button>
+        </div>
       `;
 
-      elItem.querySelector(".preset-name").addEventListener("click", async () => {
+      // Hàm nạp dữ liệu từ Preset và TỰ ĐỘNG CHÈN (INJECT) LẬP TỨC vào YouTube feed!
+      const loadAndApplyPreset = async () => {
         elInputTitle.value = preset.title;
         elCharCounter.textContent = `${preset.title.length}/100`;
         elInputChannelName.value = preset.channelName;
@@ -563,15 +591,40 @@ document.addEventListener("DOMContentLoaded", async () => {
           await FeedFlixStorage.setSession("mockup_channel_avatar", null);
         }
 
-        showToast(`Đã nạp Preset [${preset.name}]!`, "success");
-      });
+        const loadMsg = getTranslation("presetLoaded", `Loaded Preset [${preset.name}]!`);
+        showToast(loadMsg, "success");
+
+        // Gọi ngay SWAP_THUMBNAIL đến Content Script để chèn tức thì!
+        const targetIndex = await FeedFlixStorage.getSession("mockup_target_index", 0);
+        if (preset.thumbnail) {
+          try {
+            await chrome.runtime.sendMessage({
+              action: "SWAP_THUMBNAIL",
+              payload: {
+                thumbnail: preset.thumbnail,
+                title: preset.title,
+                channelName: preset.channelName,
+                channelAvatar: preset.channelAvatar,
+                views: preset.views,
+                uploadTime: preset.uploadTime,
+                targetIndex
+              }
+            });
+          } catch (err) {
+            console.warn("FeedFlix: Auto-inject on preset apply failed:", err);
+          }
+        }
+      };
+
+      elItem.querySelector(".preset-name").addEventListener("click", loadAndApplyPreset);
+      elItem.querySelector(".btn-preset-use").addEventListener("click", loadAndApplyPreset);
 
       elItem.querySelector(".btn-preset-delete").addEventListener("click", async (e) => {
         e.stopPropagation();
         let currentPresets = await FeedFlixStorage.getLocal("presets", []);
         currentPresets = currentPresets.filter(p => p.id !== preset.id);
         await FeedFlixStorage.setLocal("presets", currentPresets);
-        showToast(`Đã xóa Preset [${preset.name}]`, "info");
+        showToast(`Deleted Preset [${preset.name}]`, "info");
         await renderPresets();
       });
 
