@@ -23,6 +23,9 @@
   "timePlaceholder": {
     "message": "Upload time (e.g. 5 hours ago)..."
   },
+  "descriptionPlaceholder": {
+    "message": "Description (for search page)..."
+  },
   "injectBtn": {
     "message": "Inject Mockup into Feed"
   },

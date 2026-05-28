@@ -23,6 +23,9 @@
   "timePlaceholder": {
     "message": "Thời gian đăng (ví dụ: 5 hours ago hoặc 5 giờ trước)..."
   },
+  "descriptionPlaceholder": {
+    "message": "Mô tả video (hiển thị trên trang tìm kiếm)..."
+  },
   "injectBtn": {
     "message": "Chèn Video Mockup vào Feed"
   },

@@ -250,6 +250,21 @@ const FeedFlixEngine = {
       spans[1].textContent = mockupData.uploadTime;
     }
 
+    // 8. THAY THẾ DESCRIPTION (trang search có description snippet)
+    if (mockupData.description) {
+      // Trên trang search, description nằm trong #description-text hoặc yt-formatted-string dưới metadata
+      const descEl = cardElement.querySelector("#description-text yt-formatted-string") ||
+                     cardElement.querySelector("#description-text") ||
+                     cardElement.querySelector(".metadata-snippet-text") ||
+                     cardElement.querySelector("[class*='snippet']");
+      if (descEl) {
+        if (!descEl.hasAttribute("data-feedflix-original-text")) {
+          descEl.setAttribute("data-feedflix-original-text", descEl.textContent || "");
+        }
+        descEl.textContent = mockupData.description;
+      }
+    }
+
     // Đánh dấu card đã được can thiệp
     cardElement.setAttribute("data-feedflix-swapped", "true");
 

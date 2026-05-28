@@ -48,6 +48,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const elInputViews = document.getElementById("input-views");
   const elInputTime = document.getElementById("input-time");
+  const elInputDescription = document.getElementById("input-description");
 
   const elBtnSelectTarget = document.getElementById("btn-select-target");
   const elBtnInject = document.getElementById("btn-inject");
@@ -161,6 +162,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     await FeedFlixStorage.setSession("mockup_time", elInputTime.value);
   });
 
+  elInputDescription.addEventListener("input", async () => {
+    await FeedFlixStorage.setSession("mockup_description", elInputDescription.value);
+  });
+
   elBtnAvatarUpload.addEventListener("click", () => elFileAvatar.click());
   elFileAvatar.addEventListener("change", (e) => {
     const file = e.target.files[0];
@@ -217,6 +222,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const channelAvatar = await FeedFlixStorage.getSession("mockup_channel_avatar");
     const views = await FeedFlixStorage.getSession("mockup_views", "");
     const uploadTime = await FeedFlixStorage.getSession("mockup_time", "");
+    const description = await FeedFlixStorage.getSession("mockup_description", "");
     const targetIndex = await FeedFlixStorage.getSession("mockup_target_index", 0);
 
     if (!thumbnail) {
@@ -236,6 +242,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           channelAvatar,
           views,
           uploadTime,
+          description,
           targetIndex
         }
       });
@@ -480,6 +487,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     elInputViews.value = await FeedFlixStorage.getSession("mockup_views", "");
     elInputTime.value = await FeedFlixStorage.getSession("mockup_time", "");
+    elInputDescription.value = await FeedFlixStorage.getSession("mockup_description", "");
 
     // Đọc Pro Status offline cache trước
     proUnlocked = await FeedFlixStorage.getLocal("pro_unlocked", false);
@@ -568,11 +576,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         elInputChannelName.value = preset.channelName;
         elInputViews.value = preset.views;
         elInputTime.value = preset.uploadTime;
+        elInputDescription.value = preset.description || "";
 
         await FeedFlixStorage.setSession("mockup_title", preset.title);
         await FeedFlixStorage.setSession("mockup_channel_name", preset.channelName);
         await FeedFlixStorage.setSession("mockup_views", preset.views);
         await FeedFlixStorage.setSession("mockup_time", preset.uploadTime);
+        await FeedFlixStorage.setSession("mockup_description", preset.description || "");
 
         if (preset.thumbnail) {
           elPreviewImg.src = preset.thumbnail;
@@ -653,6 +663,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const channelAvatar = await FeedFlixStorage.getSession("mockup_channel_avatar");
     const views = await FeedFlixStorage.getSession("mockup_views", "");
     const uploadTime = await FeedFlixStorage.getSession("mockup_time", "");
+    const description = await FeedFlixStorage.getSession("mockup_description", "");
 
     const newPreset = {
       id: Date.now().toString(36) + Math.random().toString(36).substr(2, 5),
@@ -663,6 +674,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       channelAvatar,
       views,
       uploadTime,
+      description,
       createdAt: Date.now()
     };
 
