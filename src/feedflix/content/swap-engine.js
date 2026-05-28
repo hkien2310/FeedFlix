@@ -244,7 +244,10 @@ const FeedFlixEngine = {
           border:1px solid rgba(255,255,255,0.2); box-shadow:0 4px 6px rgba(0,0,0,0.3);
           text-transform:uppercase; letter-spacing:0.05em;
         `;
-        badgeParent.style.position = "relative";
+        const computedStyle = window.getComputedStyle(badgeParent);
+        if (computedStyle.position !== "absolute" && computedStyle.position !== "relative" && computedStyle.position !== "fixed") {
+          badgeParent.style.position = "relative";
+        }
         badgeParent.appendChild(badge);
       }
     }
