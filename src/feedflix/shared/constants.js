@@ -12,8 +12,8 @@ const YOUTUBE_SELECTORS = {
   home: {
     card: "ytd-rich-item-renderer",
     title: "#video-title, #video-title-link, h3 a",
-    thumbnailContainer: "ytd-thumbnail, #thumbnail, yt-thumbnail-view-model, a[href*='watch?v='], a[href*='/shorts/']",
-    thumbnailImg: "img#img, img[src*='ytimg.com'], img[src*='i.ytimg'], img",
+    thumbnailContainer: "ytd-thumbnail, #thumbnail, yt-thumbnail-view-model, a.ytLockupViewModelContentImage",
+    thumbnailImg: "img#img, img.yt-core-image, img",
     channelName: "ytd-channel-name a, #channel-name a, #channel-info a, ytd-channel-name yt-formatted-string, #channel-name yt-formatted-string, ytd-channel-name #text, #channel-name #text, yt-formatted-string#text",
     channelAvatar: "#avatar-link img, yt-img-shadow #img, yt-image img, img"
   },
@@ -21,8 +21,8 @@ const YOUTUBE_SELECTORS = {
   search: {
     card: "ytd-video-renderer",
     title: "#video-title, h3 a",
-    thumbnailContainer: "ytd-thumbnail, #thumbnail, yt-thumbnail-view-model, a[href*='watch?v='], a[href*='/shorts/']",
-    thumbnailImg: "img#img, img[src*='ytimg.com'], img[src*='i.ytimg'], img",
+    thumbnailContainer: "ytd-thumbnail, #thumbnail, yt-thumbnail-view-model, a.ytLockupViewModelContentImage",
+    thumbnailImg: "img#img, img.yt-core-image, img",
     channelName: "ytd-channel-name a, #channel-name a, #channel-info a, ytd-channel-name yt-formatted-string, #channel-name yt-formatted-string, ytd-channel-name #text, #channel-name #text, yt-formatted-string#text",
     channelAvatar: "#avatar-link img, yt-img-shadow #img, yt-image img, img"
   },
@@ -30,17 +30,17 @@ const YOUTUBE_SELECTORS = {
   sidebar: {
     card: "ytd-compact-video-renderer",
     title: "#video-title, span#video-title",
-    thumbnailContainer: "ytd-thumbnail, #thumbnail, yt-thumbnail-view-model, a[href*='watch?v='], a[href*='/shorts/']",
-    thumbnailImg: "img#img, img[src*='ytimg.com'], img[src*='i.ytimg'], img",
+    thumbnailContainer: "ytd-thumbnail, #thumbnail, yt-thumbnail-view-model, a.ytLockupViewModelContentImage",
+    thumbnailImg: "img#img, img.yt-core-image, img",
     channelName: "ytd-channel-name a, #channel-name a, #channel-info a, ytd-channel-name yt-formatted-string, #channel-name yt-formatted-string, ytd-channel-name #text, #channel-name #text, yt-formatted-string#text",
     channelAvatar: "yt-img-shadow #img, yt-image img, img"
   },
   // Bộ fallback thông minh nếu YouTube thay đổi cấu trúc hoàn toàn
   fallback: {
     card: "ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer",
-    title: "h3 a, #video-title, [id*='video-title'], ytd-video-renderer a",
+    title: "h3 a, #video-title, [id*='video-title'], a.ytd-video-renderer",
     thumbnailImg: "img[src*='i.ytimg.com'], img#img, img",
-    channelName: "#channel-info #text, a[href*='/@'], a[href*='/channel/']",
+    channelName: "[class*='channel-name'], #channel-info #text, a[href*='/@']",
     channelAvatar: "img[src*='ggpht.com'], #avatar img, #avatar-link img"
   }
 };
