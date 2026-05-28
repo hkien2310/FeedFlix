@@ -512,19 +512,12 @@ const FeedFlixEngine = {
         const originalTitle = titleEl ? titleEl.textContent.trim() : "";
         const originalChannel = channelEl ? channelEl.textContent.trim() : "";
 
-        // Trích xuất views và upload time
-        const metaSpans = card.querySelectorAll(sel.metadataLine);
-        const originalViews = metaSpans.length >= 1 ? metaSpans[0].textContent.trim() : "";
-        const originalUploadTime = metaSpans.length >= 2 ? metaSpans[1].textContent.trim() : "";
-
         chrome.runtime.sendMessage({
           action: "TARGET_SELECTED",
           payload: {
             targetIndex,
             originalTitle,
-            originalChannel,
-            originalViews,
-            originalUploadTime
+            originalChannel
           }
         });
       }

@@ -10,9 +10,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     FeedFlixI18n.translateDOM();
   }
 
-  // Khai báo activeTabId để gửi tin nhắn trực tiếp không qua background relay
-  let activeTabId = null;
-
   // Helper hàm lấy dịch thuật cục bộ động
   function getTranslation(key, fallback = "") {
     if (typeof FeedFlixI18n !== "undefined") {
@@ -24,45 +21,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     return fallback;
   }
 
-  // Helper gửi tin nhắn trực tiếp tới tab active YouTube
-  async function sendMessageToTab(action, payload = null) {
-    try {
-      // Truy vấn tab active hiện tại một cách động để tránh cache sai lệch khi chuyển tab/reload
-      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-      const activeTab = tabs[0];
-      
-      if (activeTab && activeTab.id) {
-        activeTabId = activeTab.id; // Cập nhật cache
-        
-        // Kiểm tra xem URL có chứa youtube.com không
-        if (activeTab.url && activeTab.url.includes("youtube.com")) {
-          try {
-            const response = await chrome.tabs.sendMessage(activeTab.id, { action, payload });
-            return response;
-          } catch (error) {
-            console.warn("FeedFlix: Direct tab send failed, trying background relay fallback:", error);
-          }
-        }
-      }
-    } catch (err) {
-      console.warn("FeedFlix: Error querying tabs directly:", err);
-    }
-    
-    // Gửi fallback qua background relay
-    try {
-      const response = await chrome.runtime.sendMessage({ action, payload });
-      return response;
-    } catch (bgErr) {
-      console.error("FeedFlix: Background relay failed too:", bgErr);
-      return { status: "error", message: "activeTabIsNotYouTube" };
-    }
-  }
-
   // --- KẾT NỐI PORT ĐỂ PHÁT HIỆN KHI ĐÓNG SIDE PANEL ---
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
     const activeTab = tabs[0];
     if (activeTab && activeTab.id) {
-      activeTabId = activeTab.id; // Lưu lại tab ID trên trang hoạt động
       chrome.runtime.connect({ name: `feedflix-panel-port-${activeTab.id}` });
     }
   });
@@ -229,7 +191,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     elBtnSelectTarget.querySelector("span:not(.btn-icon)").textContent = activeText;
     
     try {
-      const response = await sendMessageToTab("START_SELECT_MODE");
+      const response = await chrome.runtime.sendMessage({ action: "START_SELECT_MODE" });
       if (response && response.status === "error") {
         handleRelayError(response.message);
         resetSelectTargetButton();
@@ -265,14 +227,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     showToast("Đang chèn mockup...", "info");
 
     try {
-      const response = await sendMessageToTab("SWAP_THUMBNAIL", {
-        thumbnail,
-        title,
-        channelName,
-        channelAvatar,
-        views,
-        uploadTime,
-        targetIndex
+      const response = await chrome.runtime.sendMessage({
+        action: "SWAP_THUMBNAIL",
+        payload: {
+          thumbnail,
+          title,
+          channelName,
+          channelAvatar,
+          views,
+          uploadTime,
+          targetIndex
+        }
       });
 
       if (response && response.status === "success") {
@@ -289,7 +254,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // --- LOGIC 5: RESET FEED & FILTERS ---
   elBtnReset.addEventListener("click", async () => {
     try {
-      const response = await sendMessageToTab("RESET_FEED");
+      const response = await chrome.runtime.sendMessage({ action: "RESET_FEED" });
       if (response && response.status === "success") {
         showToast(getTranslation("resetSuccess", "YouTube feed restored!"), "success");
         await FeedFlixStorage.setSession("mockup_target_index", 0);
@@ -310,16 +275,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   // --- LOGIC 6: TOAST NOTIFICATION UTILITY ---
   function showToast(message, type = "info") {
     const elContainer = document.getElementById("toast-container");
-    
-    // Giới hạn hiển thị tối đa 3 Toasts hoạt động cùng lúc.
-    // Nếu vượt quá, kích hoạt hiệu ứng biến mất cho Toast cũ nhất và sau đó xóa nó.
-    const activeToasts = elContainer.querySelectorAll(".toast.show");
-    if (activeToasts.length >= 3) {
-      const oldestToast = activeToasts[activeToasts.length - 1];
-      oldestToast.classList.remove("show");
-      setTimeout(() => oldestToast.remove(), 350);
-    }
-
     const elToast = document.createElement("div");
     elToast.className = `toast ${type}`;
     
@@ -329,24 +284,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     `;
 
     elToast.querySelector(".toast-close").addEventListener("click", () => {
-      elToast.classList.remove("show");
-      setTimeout(() => elToast.remove(), 350);
+      elToast.remove();
     });
 
-    // Chèn Toast mới lên đầu danh sách để hiển thị từ trên xuống dưới
-    elContainer.prepend(elToast);
+    elContainer.appendChild(elToast);
 
-    // Kích hoạt hiệu ứng xuất hiện qua reflow và class .show
-    elToast.offsetHeight; // trigger reflow
-    elToast.classList.add("show");
-
-    // Tự động đóng sau 3.5 giây
     setTimeout(() => {
-      if (elToast.parentNode && elToast.classList.contains("show")) {
-        elToast.classList.remove("show");
-        setTimeout(() => {
-          if (elToast.parentNode) elToast.remove();
-        }, 350);
+      if (elToast.parentNode) {
+        elToast.style.animation = "toast-fade-out 0.3s forwards";
+        elToast.addEventListener("animationend", () => elToast.remove());
       }
     }, 3500);
   }
@@ -369,12 +315,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   // --- LOGIC 8: LẮNG NGHE CHỌN MỤC TIÊU TỪ TAB YOUTUBE ---
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === "TARGET_SELECTED") {
-      const { targetIndex, originalTitle, originalChannel, originalViews, originalUploadTime } = message.payload;
+      const { targetIndex, originalTitle, originalChannel } = message.payload;
       
       (async () => {
         await FeedFlixStorage.setSession("mockup_target_index", targetIndex);
         
-        // Smart Fill các trường
+        // Smart Fill
         if (!elInputTitle.value.trim() && originalTitle) {
           elInputTitle.value = originalTitle;
           elCharCounter.textContent = `${originalTitle.length}/100`;
@@ -383,14 +329,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!elInputChannelName.value.trim() && originalChannel) {
           elInputChannelName.value = originalChannel;
           await FeedFlixStorage.setSession("mockup_channel_name", originalChannel);
-        }
-        if (!elInputViews.value.trim() && originalViews) {
-          elInputViews.value = originalViews;
-          await FeedFlixStorage.setSession("mockup_views", originalViews);
-        }
-        if (!elInputTime.value.trim() && originalUploadTime) {
-          elInputTime.value = originalUploadTime;
-          await FeedFlixStorage.setSession("mockup_time", originalUploadTime);
         }
 
         resetSelectTargetButton();
@@ -417,9 +355,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   async function sendFilterMessage(filterName, isEnabled) {
     try {
-      const response = await sendMessageToTab("APPLY_FILTER", {
-        filter: filterName,
-        value: isEnabled
+      const response = await chrome.runtime.sendMessage({
+        action: "APPLY_FILTER",
+        payload: {
+          filter: filterName,
+          value: isEnabled
+        }
       });
       if (response && response.status === "error") {
         handleRelayError(response.message);
@@ -657,14 +598,17 @@ document.addEventListener("DOMContentLoaded", async () => {
         const targetIndex = await FeedFlixStorage.getSession("mockup_target_index", 0);
         if (preset.thumbnail) {
           try {
-            await sendMessageToTab("SWAP_THUMBNAIL", {
-              thumbnail: preset.thumbnail,
-              title: preset.title,
-              channelName: preset.channelName,
-              channelAvatar: preset.channelAvatar,
-              views: preset.views,
-              uploadTime: preset.uploadTime,
-              targetIndex
+            await chrome.runtime.sendMessage({
+              action: "SWAP_THUMBNAIL",
+              payload: {
+                thumbnail: preset.thumbnail,
+                title: preset.title,
+                channelName: preset.channelName,
+                channelAvatar: preset.channelAvatar,
+                views: preset.views,
+                uploadTime: preset.uploadTime,
+                targetIndex
+              }
             });
           } catch (err) {
             console.warn("FeedFlix: Auto-inject on preset apply failed:", err);
