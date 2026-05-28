@@ -26,29 +26,36 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Helper gửi tin nhắn trực tiếp tới tab active YouTube
   async function sendMessageToTab(action, payload = null) {
-    if (!activeTabId) {
+    try {
+      // Truy vấn tab active hiện tại một cách động để tránh cache sai lệch khi chuyển tab/reload
       const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (tabs[0] && tabs[0].id) {
-        activeTabId = tabs[0].id;
-      }
-    }
-    
-    if (activeTabId) {
-      try {
-        const response = await chrome.tabs.sendMessage(activeTabId, { action, payload });
-        return response;
-      } catch (error) {
-        console.warn("FeedFlix: Direct tab send failed, trying background relay fallback:", error);
-        try {
-          const response = await chrome.runtime.sendMessage({ action, payload });
-          return response;
-        } catch (bgErr) {
-          console.error("FeedFlix: Background relay failed too:", bgErr);
-          return { status: "error", message: "activeTabIsNotYouTube" };
+      const activeTab = tabs[0];
+      
+      if (activeTab && activeTab.id) {
+        activeTabId = activeTab.id; // Cập nhật cache
+        
+        // Kiểm tra xem URL có chứa youtube.com không
+        if (activeTab.url && activeTab.url.includes("youtube.com")) {
+          try {
+            const response = await chrome.tabs.sendMessage(activeTab.id, { action, payload });
+            return response;
+          } catch (error) {
+            console.warn("FeedFlix: Direct tab send failed, trying background relay fallback:", error);
+          }
         }
       }
+    } catch (err) {
+      console.warn("FeedFlix: Error querying tabs directly:", err);
     }
-    return { status: "error", message: "activeTabIsNotYouTube" };
+    
+    // Gửi fallback qua background relay
+    try {
+      const response = await chrome.runtime.sendMessage({ action, payload });
+      return response;
+    } catch (bgErr) {
+      console.error("FeedFlix: Background relay failed too:", bgErr);
+      return { status: "error", message: "activeTabIsNotYouTube" };
+    }
   }
 
   // --- KẾT NỐI PORT ĐỂ PHÁT HIỆN KHI ĐÓNG SIDE PANEL ---
@@ -304,14 +311,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   function showToast(message, type = "info") {
     const elContainer = document.getElementById("toast-container");
     
-    // Giới hạn hiển thị tối đa 3 Toasts. Nếu vượt quá, xóa Toast cũ nhất ở cuối (vì prepend mới lên đầu).
-    while (elContainer.children.length >= 3) {
-      elContainer.children[elContainer.children.length - 1].remove();
+    // Giới hạn hiển thị tối đa 3 Toasts hoạt động cùng lúc.
+    // Nếu vượt quá, kích hoạt hiệu ứng biến mất cho Toast cũ nhất và sau đó xóa nó.
+    const activeToasts = elContainer.querySelectorAll(".toast.show");
+    if (activeToasts.length >= 3) {
+      const oldestToast = activeToasts[activeToasts.length - 1];
+      oldestToast.classList.remove("show");
+      setTimeout(() => oldestToast.remove(), 350);
     }
 
     const elToast = document.createElement("div");
     elToast.className = `toast ${type}`;
-    elToast.style.transition = "opacity 0.3s ease, transform 0.3s ease";
     
     elToast.innerHTML = `
       <span>${message}</span>
@@ -319,21 +329,24 @@ document.addEventListener("DOMContentLoaded", async () => {
     `;
 
     elToast.querySelector(".toast-close").addEventListener("click", () => {
-      elToast.style.opacity = "0";
-      elToast.style.transform = "translateY(-10px)";
-      setTimeout(() => elToast.remove(), 300);
+      elToast.classList.remove("show");
+      setTimeout(() => elToast.remove(), 350);
     });
 
     // Chèn Toast mới lên đầu danh sách để hiển thị từ trên xuống dưới
     elContainer.prepend(elToast);
 
+    // Kích hoạt hiệu ứng xuất hiện qua reflow và class .show
+    elToast.offsetHeight; // trigger reflow
+    elToast.classList.add("show");
+
+    // Tự động đóng sau 3.5 giây
     setTimeout(() => {
-      if (elToast.parentNode) {
-        elToast.style.opacity = "0";
-        elToast.style.transform = "translateY(-10px)";
+      if (elToast.parentNode && elToast.classList.contains("show")) {
+        elToast.classList.remove("show");
         setTimeout(() => {
           if (elToast.parentNode) elToast.remove();
-        }, 300);
+        }, 350);
       }
     }, 3500);
   }
@@ -356,12 +369,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   // --- LOGIC 8: LẮNG NGHE CHỌN MỤC TIÊU TỪ TAB YOUTUBE ---
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === "TARGET_SELECTED") {
-      const { targetIndex, originalTitle, originalChannel } = message.payload;
+      const { targetIndex, originalTitle, originalChannel, originalViews, originalUploadTime } = message.payload;
       
       (async () => {
         await FeedFlixStorage.setSession("mockup_target_index", targetIndex);
         
-        // Smart Fill
+        // Smart Fill các trường
         if (!elInputTitle.value.trim() && originalTitle) {
           elInputTitle.value = originalTitle;
           elCharCounter.textContent = `${originalTitle.length}/100`;
@@ -370,6 +383,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!elInputChannelName.value.trim() && originalChannel) {
           elInputChannelName.value = originalChannel;
           await FeedFlixStorage.setSession("mockup_channel_name", originalChannel);
+        }
+        if (!elInputViews.value.trim() && originalViews) {
+          elInputViews.value = originalViews;
+          await FeedFlixStorage.setSession("mockup_views", originalViews);
+        }
+        if (!elInputTime.value.trim() && originalUploadTime) {
+          elInputTime.value = originalUploadTime;
+          await FeedFlixStorage.setSession("mockup_time", originalUploadTime);
         }
 
         resetSelectTargetButton();

@@ -85,7 +85,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         message.action === "START_SELECT_MODE" ||
         message.action === "APPLY_FILTER"
       ) {
-        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        // Tìm kiếm active tab thông minh: Ưu tiên lastFocusedWindow và fallback quét active tabs
+        const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        let tab = tabs[0];
+        if (!tab) {
+          const activeTabs = await chrome.tabs.query({ active: true });
+          tab = activeTabs.find(t => t.url && t.url.includes("youtube.com")) || activeTabs[0];
+        }
         
         if (tab && tab.id && tab.url && tab.url.includes("youtube.com")) {
           const response = await chrome.tabs.sendMessage(tab.id, message);
