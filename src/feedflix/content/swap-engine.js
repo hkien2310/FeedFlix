@@ -60,42 +60,56 @@ const FeedFlixEngine = {
   },
 
   /**
-   * Tìm kiếm thẻ IMG đệ quy, có khả năng đi xuyên qua ranh giới Shadow DOM (Polymer custom elements như yt-img-shadow)
+   * Đệ quy sâu qua cả Light DOM và Shadow DOM để thu thập tất cả các phần tử IMG
    */
-  findImage(element) {
-    if (!element) return null;
-    if (element.tagName === "IMG") return element;
+  findAllImagesDeep(element, list = []) {
+    if (!element) return list;
 
-    // 1. Quét tìm trực tiếp trong Light DOM của phần tử
-    if (element.querySelector) {
-      const img = element.querySelector("img");
-      if (img) return img;
+    if (element.tagName === "IMG") {
+      list.push(element);
     }
 
-    // 2. Nếu phần tử có Shadow Root (như yt-img-shadow), chui vào trong quét tìm
+    // 1. Duyệt qua Shadow DOM nếu có
     if (element.shadowRoot) {
-      const img = element.shadowRoot.querySelector("img");
-      if (img) return img;
-      
-      // Đệ quy chui tiếp vào các shadow root con bên trong shadow root này
-      const shadowChildren = element.shadowRoot.querySelectorAll("*");
-      for (const child of shadowChildren) {
-        if (child.shadowRoot) {
-          const nestedImg = this.findImage(child);
-          if (nestedImg) return nestedImg;
+      this.findAllImagesDeep(element.shadowRoot, list);
+    }
+
+    // 2. Duyệt qua con trong Light DOM
+    if (element.children) {
+      for (let i = 0; i < element.children.length; i++) {
+        this.findAllImagesDeep(element.children[i], list);
+      }
+    }
+
+    // 3. Duyệt qua childNodes cho các DocumentFragment của Shadow DOM
+    if (element.childNodes) {
+      for (let i = 0; i < element.childNodes.length; i++) {
+        const node = element.childNodes[i];
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          this.findAllImagesDeep(node, list);
         }
       }
     }
 
-    // 3. Quét đệ quy qua các con trực tiếp trong Light DOM
-    if (element.children) {
-      for (let i = 0; i < element.children.length; i++) {
-        const nestedImg = this.findImage(element.children[i]);
-        if (nestedImg) return nestedImg;
-      }
-    }
+    return list;
+  },
 
-    return null;
+  /**
+   * Tìm kiếm thẻ IMG đệ quy, đi xuyên qua mọi ranh giới Shadow DOM lồng nhau
+   */
+  findImage(element) {
+    if (!element) return null;
+    const images = this.findAllImagesDeep(element);
+    if (images.length === 0) return null;
+
+    // Ưu tiên các ảnh chuẩn của YouTube (có id='img', class chứa yt-core-image, hoặc src có thực tế)
+    const preferred = images.find(img => 
+      img.id === "img" || 
+      img.className.includes("yt-core-image") || 
+      (img.src && (img.src.startsWith("http") || img.src.startsWith("data:")))
+    );
+
+    return preferred || images[0];
   },
 
   /**
@@ -557,17 +571,28 @@ const FeedFlixEngine = {
         this.applySelectedHighlight();
       }
 
-      // 2. Bảo vệ nội dung đã thay thế
+      // 2. Bảo vệ nội dung đã thay thế chống re-render của Polymer
       if (this.activeMockup) {
         const { targetIndex, mockupData } = this.activeMockup;
         const cards = this.findVideoCards();
         const targetCard = cards[targetIndex];
 
-        if (targetCard && !targetCard.hasAttribute("data-feedflix-swapped")) {
-          console.log(`FeedFlix Observer: Re-swapping card on infinite scroll at index #${targetIndex}...`);
-          requestAnimationFrame(() => {
-            this.injectShadowOverlay(targetCard, mockupData, targetIndex);
-          });
+        if (targetCard) {
+          const sel = this.getSelectors();
+          const thumbContainer = targetCard.querySelector(sel.thumbnailContainer);
+          const img = thumbContainer ? this.findImage(thumbContainer) : null;
+          
+          // Kiểm tra xem thẻ đã bị Polymer / Lazy-loader ghi đè ảnh gốc hay chưa
+          // (mockupData luôn chứa ảnh base64 bắt đầu bằng "data:", còn ảnh gốc của YouTube là URL http/https)
+          const needsSwap = !targetCard.hasAttribute("data-feedflix-swapped") || 
+                            (img && img.src && !img.src.startsWith("data:"));
+
+          if (needsSwap) {
+            console.log(`FeedFlix Observer: Re-swapping card on Polymer update at index #${targetIndex}...`);
+            requestAnimationFrame(() => {
+              this.injectShadowOverlay(targetCard, mockupData, targetIndex);
+            });
+          }
         }
       }
     });
