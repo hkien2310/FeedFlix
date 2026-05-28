@@ -115,52 +115,108 @@ const FeedFlixEngine = {
   },
 
   /**
-   * Tìm thẻ chứa Tiêu đề video (hoàn toàn class-free, sử dụng tag/ID/href semantic fallback)
+   * Duyệt qua toàn bộ cây DOM của element (bao gồm cả các Shadow DOM) và trả về danh sách phẳng của tất cả các elements.
+   */
+  flattenDOM(element, result = []) {
+    if (!element) return result;
+
+    if (element.nodeType === 1) { // ELEMENT_NODE
+      result.push(element);
+    }
+
+    if (element.shadowRoot) {
+      this.flattenDOM(element.shadowRoot, result);
+    }
+
+    const children = element.children || element.childNodes;
+    if (children) {
+      for (let i = 0; i < children.length; i++) {
+        if (children[i].nodeType === 1 || children[i].nodeType === 11) {
+          this.flattenDOM(children[i], result);
+        }
+      }
+    }
+
+    return result;
+  },
+
+  /**
+   * Tìm thẻ chứa Tiêu đề video (hoàn toàn class-free, sử dụng tag/ID/href semantic fallback và Shadow DOM traversal)
    */
   findTitleElement(card) {
     if (!card) return null;
     const sel = this.getSelectors();
-    const allLinks = Array.from(card.querySelectorAll("a"));
-    return card.querySelector(sel.title) || 
-           (window.YOUTUBE_SELECTORS.fallback && card.querySelector(window.YOUTUBE_SELECTORS.fallback.title)) ||
-           allLinks.find(a => 
-             a.href && (a.href.includes("watch?v=") || a.href.includes("/shorts/")) && 
-             a.textContent.trim().length > 5 && 
-             !a.querySelector("img")
-           );
+    const allElements = this.flattenDOM(card);
+    const allLinks = allElements.filter(el => el.tagName === "A");
+    
+    // Thử dùng querySelector truyền thống trước
+    let titleEl = card.querySelector(sel.title) || 
+                  (window.YOUTUBE_SELECTORS.fallback && card.querySelector(window.YOUTUBE_SELECTORS.fallback.title));
+    
+    // Nếu không tìm thấy (do Shadow DOM che khuất), lục soát danh sách phẳng của mọi thẻ A
+    if (!titleEl) {
+      titleEl = allLinks.find(a => 
+        a.href && (a.href.includes("watch?v=") || a.href.includes("/shorts/")) && 
+        a.textContent.trim().length > 5 && 
+        !a.querySelector("img")
+      );
+    }
+    
+    return titleEl;
   },
 
   /**
-   * Tìm thẻ chứa Tên kênh (hoàn toàn class-free, sử dụng tag/ID/href semantic fallback)
+   * Tìm thẻ chứa Tên kênh (hoàn toàn class-free, sử dụng tag/ID/href semantic fallback và Shadow DOM traversal)
    */
   findChannelElement(card) {
     if (!card) return null;
     const sel = this.getSelectors();
-    const allLinks = Array.from(card.querySelectorAll("a"));
-    return card.querySelector(sel.channelName) || 
-           (window.YOUTUBE_SELECTORS.fallback && card.querySelector(window.YOUTUBE_SELECTORS.fallback.channelName)) ||
-           allLinks.find(a => 
-             a.href && (a.href.includes("/@") || a.href.includes("/channel/") || a.href.includes("/user/") || a.href.includes("/c/")) &&
-             a.textContent.trim().length > 0
-           );
+    const allElements = this.flattenDOM(card);
+    const allLinks = allElements.filter(el => el.tagName === "A");
+    
+    // Thử dùng querySelector truyền thống trước
+    let channelEl = card.querySelector(sel.channelName) || 
+                    (window.YOUTUBE_SELECTORS.fallback && card.querySelector(window.YOUTUBE_SELECTORS.fallback.channelName));
+    
+    // Nếu không tìm thấy (do Shadow DOM che khuất), tìm thẻ A trỏ tới profile kênh
+    if (!channelEl) {
+      channelEl = allLinks.find(a => 
+        a.href && (a.href.includes("/@") || a.href.includes("/channel/") || a.href.includes("/user/") || a.href.includes("/c/")) &&
+        a.textContent.trim().length > 0
+      );
+    }
+    
+    return channelEl;
   },
 
   /**
-   * Tìm thẻ chứa Mô tả video (hoàn toàn class-free, sử dụng tag/ID/href/length semantic fallback)
+   * Tìm thẻ chứa Mô tả video (hoàn toàn class-free, sử dụng tag/ID/href/length semantic fallback và Shadow DOM traversal)
    */
   findDescriptionElement(card, titleEl, channelEl) {
     if (!card) return null;
-    return card.querySelector("#description-text yt-formatted-string") ||
-           card.querySelector("#description-text") ||
-           card.querySelector("#metadata-snippet") ||
-           Array.from(card.querySelectorAll("yt-formatted-string, span")).find(el => {
-             const text = el.textContent.trim();
-             return text.length > 25 && 
-                    el !== titleEl && 
-                    !titleEl?.contains(el) && 
-                    el !== channelEl && 
-                    !channelEl?.contains(el);
-           });
+    const allElements = this.flattenDOM(card);
+    
+    // Thử dùng querySelector truyền thống trước
+    let descEl = card.querySelector("#description-text yt-formatted-string") ||
+                 card.querySelector("#description-text") ||
+                 card.querySelector("#metadata-snippet");
+                 
+    // Nếu không tìm thấy (do nằm trong Shadow DOM), tìm theo đặc trưng văn bản trong danh sách phẳng
+    if (!descEl) {
+      descEl = allElements.find(el => el.id === "description-text" || el.id === "metadata-snippet") ||
+               allElements.find(el => {
+                 const text = el.textContent.trim();
+                 const tagName = el.tagName;
+                 return (tagName === "YT-FORMATTED-STRING" || tagName === "SPAN" || tagName === "DIV") &&
+                        text.length > 25 && 
+                        el !== titleEl && 
+                        !titleEl?.contains(el) && 
+                        el !== channelEl && 
+                        !channelEl?.contains(el);
+               });
+    }
+    
+    return descEl;
   },
 
   /**
