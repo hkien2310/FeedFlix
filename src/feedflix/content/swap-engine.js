@@ -59,345 +59,141 @@ const FeedFlixEngine = {
   },
 
   /**
-   * Thay thế (Swap) video card ở index cụ thể bằng mockup Shadow DOM
+   * Thay thế (Swap) trực tiếp nội dung trên DOM gốc của YouTube để giữ 100% độ trung thực (font-size, CSS, theme).
    */
   injectShadowOverlay(cardElement, mockupData, targetIndex) {
     if (!cardElement) return false;
 
-    // Tìm container hiển thị cập dưới (#dismissible hoặc ytd-rich-grid-media)
-    const displayContainer = cardElement.querySelector("ytd-rich-grid-media, #dismissible, ytd-video-renderer > div, ytd-compact-video-renderer > div") || cardElement;
+    const sel = this.getSelectors();
 
-    // 1. Dọn dẹp mockup cũ trên container này nếu có sẵn
-    this.removeMockupFromContainer(displayContainer);
+    // 1. Cập nhật persistent highlight của card được chọn
+    const allCards = this.findVideoCards();
+    allCards.forEach(c => c.classList.remove("feedflix-selected-card"));
+    cardElement.classList.add("feedflix-selected-card");
 
-    // 2. Tạo Shadow Host
-    const host = document.createElement("div");
-    host.className = "feedflix-mockup-host";
-    host.setAttribute("data-target-index", targetIndex);
+    // 2. Thay thế Thumbnail Image
+    const thumbContainer = cardElement.querySelector(sel.thumbnailContainer);
+    if (thumbContainer) {
+      const img = thumbContainer.querySelector("img");
+      if (img) {
+        // Lưu trữ ảnh gốc
+        if (!img.hasAttribute("data-feedflix-original-src")) {
+          img.setAttribute("data-feedflix-original-src", img.src || "");
+        }
+        if (img.hasAttribute("srcset") && !img.hasAttribute("data-feedflix-original-srcset")) {
+          img.setAttribute("data-feedflix-original-srcset", img.srcset || "");
+        }
 
-    // 3. Mở Shadow Root
-    const shadowRoot = host.attachShadow({ mode: "open" });
+        // Ghi đè thumbnail nháp
+        img.src = mockupData.thumbnail;
+        if (img.srcset) {
+          img.removeAttribute("srcset");
+        }
+      }
 
-    // 4. Lấy thông tin avatar kênh mặc định từ video gốc nếu mockupData không có avatar riêng
-    let channelAvatar = mockupData.channelAvatar;
-    if (!channelAvatar) {
-      const sel = this.getSelectors();
-      const originalAvatarImg = cardElement.querySelector(sel.channelAvatar) || 
-                                cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.channelAvatar);
-      if (originalAvatarImg) {
-        channelAvatar = originalAvatarImg.src;
+      // 3. Inject FEEDFLIX SANDBOX Badge
+      let badge = thumbContainer.querySelector(".feedflix-badge");
+      if (!badge) {
+        badge = document.createElement("div");
+        badge.className = "feedflix-badge";
+        badge.textContent = chrome.i18n.getMessage("sandboxBadge") || "FeedFlix Sandbox";
+        
+        // Style badge cực kỳ premium đè lên góc thumbnail
+        badge.style.position = "absolute";
+        badge.style.top = "8px";
+        badge.style.left = "8px";
+        badge.style.background = "linear-gradient(135deg, #8b5cf6, #ec4899)";
+        badge.style.color = "#ffffff";
+        badge.style.fontSize = "10px";
+        badge.style.fontWeight = "700";
+        badge.style.padding = "3px 8px";
+        badge.style.borderRadius = "6px";
+        badge.style.border = "1px solid rgba(255, 255, 255, 0.2)";
+        badge.style.boxShadow = "0 4px 6px rgba(0, 0, 0, 0.3)";
+        badge.style.textTransform = "uppercase";
+        badge.style.letterSpacing = "0.05em";
+        badge.style.zIndex = "10";
+        badge.style.pointerEvents = "none";
+        
+        thumbContainer.style.position = "relative";
+        thumbContainer.appendChild(badge);
       }
     }
 
-    // 5. Xác định Layout Class tương ứng với trang hiện tại
-    const url = window.location.href;
-    let layoutClass = "layout-home";
-    if (url.includes("/results")) {
-      layoutClass = "layout-search";
-    } else if (url.includes("/watch")) {
-      layoutClass = "layout-sidebar";
+    // 4. Thay thế Video Title
+    const titleEl = cardElement.querySelector(sel.title) || 
+                    (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.title));
+    if (titleEl) {
+      if (!titleEl.hasAttribute("data-feedflix-original-text")) {
+        titleEl.setAttribute("data-feedflix-original-text", titleEl.textContent || "");
+      }
+      if (titleEl.hasAttribute("title") && !titleEl.hasAttribute("data-feedflix-original-title-attr")) {
+        titleEl.setAttribute("data-feedflix-original-title-attr", titleEl.getAttribute("title") || "");
+      }
+
+      titleEl.textContent = mockupData.title || "Video Title Mockup";
+      titleEl.setAttribute("title", mockupData.title || "Video Title Mockup");
     }
 
-    // 6. Thiết kế Style cô lập trong Shadow DOM phù hợp với từng Bố cục (Home/Search/Sidebar)
-    const cssStyle = `
-      :host {
-        display: block !important;
-        width: 100% !important;
-        height: 100% !important;
+    // 5. Thay thế Channel Name
+    const channelEl = cardElement.querySelector(sel.channelName) || 
+                      (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.channelName));
+    if (channelEl) {
+      if (!channelEl.hasAttribute("data-feedflix-original-text")) {
+        channelEl.setAttribute("data-feedflix-original-text", channelEl.textContent || "");
+      }
+      if (channelEl.hasAttribute("title") && !channelEl.hasAttribute("data-feedflix-original-title-attr")) {
+        channelEl.setAttribute("data-feedflix-original-title-attr", channelEl.getAttribute("title") || "");
       }
 
-      .mockup-card {
-        display: flex;
-        position: relative;
-        cursor: pointer;
-        font-family: 'Roboto', 'Arial', sans-serif;
-        box-sizing: border-box;
-        animation: feedflix-fade-in 0.3s ease-out;
-      }
-
-      /* ==================== 1. HOMEPAGE LAYOUT (Dọc) ==================== */
-      .mockup-card.layout-home {
-        flex-direction: column;
-        width: 100%;
-        height: 100%;
-      }
-      
-      .layout-home .thumbnail-wrapper {
-        position: relative;
-        width: 100%;
-        aspect-ratio: 16/9;
-        border-radius: 12px;
-        overflow: hidden;
-        background-color: #0f0f15;
-      }
-      
-      .layout-home .details-container {
-        display: flex;
-        margin-top: 12px;
-        gap: 12px;
-        padding: 0 4px;
-      }
-      
-      .layout-home .avatar-img {
-        width: 36px;
-        height: 36px;
-        border-radius: 50%;
-        object-fit: cover;
-        flex-shrink: 0;
-        background-color: #2a2a35;
-      }
-      
-      .layout-home .video-title {
-        font-size: 14px;
-        font-weight: 500;
-        color: #f1f1f1;
-        line-height: 20px;
-        margin-bottom: 4px;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      /* ==================== 2. SEARCH LAYOUT (Ngang lớn) ==================== */
-      .mockup-card.layout-search {
-        flex-direction: row;
-        width: 100%;
-        gap: 16px;
-        padding: 8px 0;
-      }
-
-      .layout-search .thumbnail-wrapper {
-        position: relative;
-        width: 360px;
-        min-width: 360px;
-        max-width: 360px;
-        aspect-ratio: 16/9;
-        border-radius: 12px;
-        overflow: hidden;
-        background-color: #0f0f15;
-      }
-
-      .layout-search .details-container {
-        display: flex;
-        flex-direction: column;
-        flex-grow: 1;
-        padding-top: 4px;
-      }
-
-      .layout-search .video-title {
-        font-size: 18px;
-        font-weight: 400;
-        color: #f1f1f1;
-        line-height: 26px;
-        margin-bottom: 8px;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-      }
-
-      .layout-search .channel-info-row {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin: 8px 0;
-      }
-
-      .layout-search .avatar-img {
-        width: 24px;
-        height: 24px;
-        border-radius: 50%;
-        object-fit: cover;
-      }
-
-      /* ==================== 3. SIDEBAR LAYOUT (Ngang nhỏ) ==================== */
-      .mockup-card.layout-sidebar {
-        flex-direction: row;
-        width: 100%;
-        gap: 8px;
-        padding: 4px 0;
-      }
-
-      .layout-sidebar .thumbnail-wrapper {
-        position: relative;
-        width: 168px;
-        min-width: 168px;
-        aspect-ratio: 16/9;
-        border-radius: 8px;
-        overflow: hidden;
-        background-color: #0f0f15;
-      }
-
-      .layout-sidebar .details-container {
-        display: flex;
-        flex-direction: column;
-        flex-grow: 1;
-        overflow: hidden;
-      }
-
-      .layout-sidebar .video-title {
-        font-size: 13px;
-        font-weight: 500;
-        color: #f1f1f1;
-        line-height: 18px;
-        margin-bottom: 4px;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-      }
-
-      /* ==================== COMMON STYLES ==================== */
-      .thumbnail-img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-      }
-      
-      .badge-sandbox {
-        position: absolute;
-        top: 8px;
-        left: 8px;
-        background: linear-gradient(135deg, #8b5cf6, #ec4899);
-        color: #ffffff;
-        font-size: 10px;
-        font-weight: 700;
-        padding: 3px 8px;
-        border-radius: 6px;
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        z-index: 10;
-      }
-
-      .layout-sidebar .badge-sandbox {
-        top: 4px;
-        left: 4px;
-        font-size: 8px;
-        padding: 2px 4px;
-      }
-      
-      .meta-data {
-        display: flex;
-        flex-direction: column;
-        flex-grow: 1;
-        overflow: hidden;
-      }
-      
-      .channel-name {
-        font-size: 12px;
-        color: #aaa;
-        line-height: 16px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      .layout-sidebar .channel-name {
-        font-size: 11px;
-      }
-      
-      .metrics-line {
-        font-size: 12px;
-        color: #aaa;
-        line-height: 16px;
-      }
-
-      .layout-sidebar .metrics-line {
-        font-size: 11px;
-      }
-
-      @keyframes feedflix-fade-in {
-        from { opacity: 0; transform: translateY(4px); }
-        to { opacity: 1; transform: translateY(0); }
-      }
-    `;
-
-    const badgeText = chrome.i18n.getMessage("sandboxBadge") || "FeedFlix Sandbox";
-
-    // 7. DỰNG CẤU TRÚC HTML MOCKUP TƯƠNG THÍCH ĐA BỐ CỤC
-    let detailsHTML = "";
-    if (layoutClass === "layout-search") {
-      detailsHTML = `
-        <div class="details-container">
-          <h3 class="video-title">${this.escapeHTML(mockupData.title || "Video Title Mockup")}</h3>
-          <div class="metrics-line">
-            <span>${this.escapeHTML(mockupData.views || "150K views")}</span>
-            <span>•</span>
-            <span>${this.escapeHTML(mockupData.uploadTime || "3 hours ago")}</span>
-          </div>
-          <div class="channel-info-row">
-            ${channelAvatar ? `<img class="avatar-img" src="${channelAvatar}" alt="Avatar">` : ""}
-            <div class="channel-name">${this.escapeHTML(mockupData.channelName || "Channel Name")}</div>
-          </div>
-        </div>
-      `;
-    } else if (layoutClass === "layout-sidebar") {
-      detailsHTML = `
-        <div class="details-container">
-          <h3 class="video-title">${this.escapeHTML(mockupData.title || "Video Title Mockup")}</h3>
-          <div class="meta-data">
-            <div class="channel-name">${this.escapeHTML(mockupData.channelName || "Channel Name")}</div>
-            <div class="metrics-line">
-              <span>${this.escapeHTML(mockupData.views || "150K views")}</span>
-              <span>•</span>
-              <span>${this.escapeHTML(mockupData.uploadTime || "3 hours ago")}</span>
-            </div>
-          </div>
-        </div>
-      `;
-    } else { // layout-home
-      detailsHTML = `
-        <div class="details-container">
-          ${channelAvatar ? `<img class="avatar-img" src="${channelAvatar}" alt="Avatar">` : ""}
-          <div class="meta-data">
-            <h3 class="video-title">${this.escapeHTML(mockupData.title || "Video Title Mockup")}</h3>
-            <div class="channel-name">${this.escapeHTML(mockupData.channelName || "Channel Name")}</div>
-            <div class="metrics-line">
-              <span>${this.escapeHTML(mockupData.views || "150K views")}</span>
-              <span>•</span>
-              <span>${this.escapeHTML(mockupData.uploadTime || "3 hours ago")}</span>
-            </div>
-          </div>
-        </div>
-      `;
+      channelEl.textContent = mockupData.channelName || "Channel Name";
+      channelEl.setAttribute("title", mockupData.channelName || "Channel Name");
     }
 
-    shadowRoot.innerHTML = `
-      <style>${cssStyle}</style>
-      <div class="mockup-card ${layoutClass}">
-        <div class="thumbnail-wrapper">
-          <div class="badge-sandbox">${badgeText}</div>
-          <img class="thumbnail-img" src="${mockupData.thumbnail}" alt="Custom Thumbnail">
-        </div>
-        ${detailsHTML}
-      </div>
-    `;
-
-    // 8. Ẩn toàn bộ phần tử hiển thị gốc của YouTube trên displayContainer
-    Array.from(displayContainer.children).forEach(child => {
-      if (child !== host) {
-        child.setAttribute("data-feedflix-original-display", child.style.display || "block");
-        child.style.setProperty("display", "none", "important");
+    // 6. Thay thế Channel Avatar
+    const avatarImg = cardElement.querySelector(sel.channelAvatar) || 
+                      (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.channelAvatar));
+    if (avatarImg && mockupData.channelAvatar) {
+      if (!avatarImg.hasAttribute("data-feedflix-original-src")) {
+        avatarImg.setAttribute("data-feedflix-original-src", avatarImg.src || "");
       }
-    });
+      if (avatarImg.hasAttribute("srcset") && !avatarImg.hasAttribute("data-feedflix-original-srcset")) {
+        avatarImg.setAttribute("data-feedflix-original-srcset", avatarImg.srcset || "");
+      }
 
-    // 9. Append Shadow Host vào displayContainer
-    displayContainer.appendChild(host);
+      avatarImg.src = mockupData.channelAvatar;
+      if (avatarImg.srcset) {
+        avatarImg.removeAttribute("srcset");
+      }
+    }
 
-    // Lưu lại trạng thái hoạt động để MutationObserver dùng
+    // 7. Thay thế Views & Upload Time
+    const spans = cardElement.querySelectorAll(sel.metadataLine);
+    if (spans.length >= 1 && mockupData.views) {
+      const viewsSpan = spans[0];
+      if (!viewsSpan.hasAttribute("data-feedflix-original-text")) {
+        viewsSpan.setAttribute("data-feedflix-original-text", viewsSpan.textContent || "");
+      }
+      viewsSpan.textContent = mockupData.views;
+    }
+    if (spans.length >= 2 && mockupData.uploadTime) {
+      const timeSpan = spans[1];
+      if (!timeSpan.hasAttribute("data-feedflix-original-text")) {
+        timeSpan.setAttribute("data-feedflix-original-text", timeSpan.textContent || "");
+      }
+      timeSpan.textContent = mockupData.uploadTime;
+    }
+
+    // Đánh dấu card đã được can thiệp
+    cardElement.setAttribute("data-feedflix-swapped", "true");
+
     this.activeMockup = {
       targetIndex,
       mockupData,
       selectors: this.getSelectors()
     };
 
-    // 10. Kích hoạt MutationObserver theo dõi infinite scroll
     this.startDOMObserver();
-
     return true;
   },
 
@@ -408,6 +204,92 @@ const FeedFlixEngine = {
     this.stopDOMObserver();
     this.activeMockup = null;
 
+    const cards = this.findVideoCards();
+    cards.forEach(cardElement => {
+      cardElement.classList.remove("feedflix-selected-card");
+      cardElement.removeAttribute("data-feedflix-swapped");
+
+      const sel = this.getSelectors();
+
+      // Khôi phục Thumbnail & Gỡ Badge
+      const thumbContainer = cardElement.querySelector(sel.thumbnailContainer);
+      if (thumbContainer) {
+        const img = thumbContainer.querySelector("img");
+        if (img) {
+          if (img.hasAttribute("data-feedflix-original-src")) {
+            img.src = img.getAttribute("data-feedflix-original-src");
+            img.removeAttribute("data-feedflix-original-src");
+          }
+          if (img.hasAttribute("data-feedflix-original-srcset")) {
+            img.srcset = img.getAttribute("data-feedflix-original-srcset");
+            img.removeAttribute("data-feedflix-original-srcset");
+          }
+        }
+        const badge = thumbContainer.querySelector(".feedflix-badge");
+        if (badge) badge.remove();
+      }
+
+      // Khôi phục Title
+      const titleEl = cardElement.querySelector(sel.title) || 
+                      (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.title));
+      if (titleEl) {
+        if (titleEl.hasAttribute("data-feedflix-original-text")) {
+          titleEl.textContent = titleEl.getAttribute("data-feedflix-original-text");
+          titleEl.removeAttribute("data-feedflix-original-text");
+        }
+        if (titleEl.hasAttribute("data-feedflix-original-title-attr")) {
+          titleEl.setAttribute("title", titleEl.getAttribute("data-feedflix-original-title-attr"));
+          titleEl.removeAttribute("data-feedflix-original-title-attr");
+        }
+      }
+
+      // Khôi phục Channel Name
+      const channelEl = cardElement.querySelector(sel.channelName) || 
+                        (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.channelName));
+      if (channelEl) {
+        if (channelEl.hasAttribute("data-feedflix-original-text")) {
+          channelEl.textContent = channelEl.getAttribute("data-feedflix-original-text");
+          channelEl.removeAttribute("data-feedflix-original-text");
+        }
+        if (channelEl.hasAttribute("data-feedflix-original-title-attr")) {
+          channelEl.setAttribute("title", channelEl.getAttribute("data-feedflix-original-title-attr"));
+          channelEl.removeAttribute("data-feedflix-original-title-attr");
+        }
+      }
+
+      // Khôi phục Channel Avatar
+      const avatarImg = cardElement.querySelector(sel.channelAvatar) || 
+                        (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.channelAvatar));
+      if (avatarImg) {
+        if (avatarImg.hasAttribute("data-feedflix-original-src")) {
+          avatarImg.src = avatarImg.getAttribute("data-feedflix-original-src");
+          avatarImg.removeAttribute("data-feedflix-original-src");
+        }
+        if (avatarImg.hasAttribute("data-feedflix-original-srcset")) {
+          avatarImg.srcset = avatarImg.getAttribute("data-feedflix-original-srcset");
+          avatarImg.removeAttribute("data-feedflix-original-srcset");
+        }
+      }
+
+      // Khôi phục Metadata Spans
+      const spans = cardElement.querySelectorAll(sel.metadataLine);
+      if (spans.length >= 1) {
+        const viewsSpan = spans[0];
+        if (viewsSpan.hasAttribute("data-feedflix-original-text")) {
+          viewsSpan.textContent = viewsSpan.getAttribute("data-feedflix-original-text");
+          viewsSpan.removeAttribute("data-feedflix-original-text");
+        }
+      }
+      if (spans.length >= 2) {
+        const timeSpan = spans[1];
+        if (timeSpan.hasAttribute("data-feedflix-original-text")) {
+          timeSpan.textContent = timeSpan.getAttribute("data-feedflix-original-text");
+          timeSpan.removeAttribute("data-feedflix-original-text");
+        }
+      }
+    });
+
+    // Fallback dọn dẹp các Shadow DOM cũ nếu có chạy song song
     const hosts = document.querySelectorAll(".feedflix-mockup-host");
     hosts.forEach(host => {
       const container = host.parentNode;
@@ -432,17 +314,16 @@ const FeedFlixEngine = {
   },
 
   /**
-   * Gỡ bỏ Shadow Host trên một container cụ thể
+   * Giữ tương thích ngược với API cũ của template
    */
   removeMockupFromContainer(containerElement) {
+    // Không dùng Shadow DOM nữa nhưng giữ lại để tương thích ngược nếu cần dọn dẹp
     const existingHost = containerElement.querySelector(".feedflix-mockup-host");
-    if (existingHost) {
-      existingHost.remove();
-    }
+    if (existingHost) existingHost.remove();
   },
 
   /**
-   * Kích hoạt MutationObserver để chống sập khi infinite scroll/DOM virtualization
+   * Theo dõi infinite scroll để tự động swap lại nếu YouTube re-render/lazy-load phần tử
    */
   startDOMObserver() {
     if (this.observer) return;
@@ -460,11 +341,9 @@ const FeedFlixEngine = {
       const targetCard = cards[targetIndex];
 
       if (targetCard) {
-        const displayContainer = targetCard.querySelector("ytd-rich-grid-media, #dismissible, ytd-video-renderer > div, ytd-compact-video-renderer > div") || targetCard;
-        const host = displayContainer.querySelector(".feedflix-mockup-host");
-        
-        if (!host) {
-          console.log(`FeedFlix Observer: Re-injecting mockup at index #${targetIndex}...`);
+        // Nếu phần tử bị YouTube re-render làm mất dấu hiệu feedflix-swapped
+        if (!targetCard.hasAttribute("data-feedflix-swapped")) {
+          console.log(`FeedFlix Observer: Re-swapping card on infinite scroll at index #${targetIndex}...`);
           requestAnimationFrame(() => {
             this.injectShadowOverlay(targetCard, mockupData, targetIndex);
           });
@@ -473,7 +352,7 @@ const FeedFlixEngine = {
     });
 
     this.observer.observe(targetNode, config);
-    console.log("FeedFlix: MutationObserver started.");
+    console.log("FeedFlix: Direct Swapping MutationObserver active.");
   },
 
   /**
