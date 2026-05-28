@@ -12,6 +12,45 @@ const FeedFlixEngine = {
   selectedTargetIndex: null, // Lưu chỉ mục card được chọn làm mục tiêu thử nghiệm
 
   /**
+   * Cập nhật văn bản bền bỉ cho các custom elements của Polymer/Lit trên YouTube
+   */
+  forceTextUpdate(element, newText) {
+    if (!element) return;
+    
+    // Lưu original text để khôi phục
+    if (!element.hasAttribute("data-feedflix-original-text")) {
+      element.setAttribute("data-feedflix-original-text", element.textContent || "");
+    }
+    
+    // 1. Cập nhật textContent/innerText
+    element.textContent = newText;
+    element.innerText = newText;
+    
+    // 2. Cập nhật Polymer properties/attributes nếu có
+    if (element.hasAttribute("text")) {
+      if (!element.hasAttribute("data-feedflix-original-text-attr")) {
+        element.setAttribute("data-feedflix-original-text-attr", element.getAttribute("text") || "");
+      }
+      element.setAttribute("text", newText);
+    }
+    
+    // Cập nhật JS property 'text' (đặc thù Polymer yt-formatted-string)
+    try {
+      if ('text' in element) {
+        element.text = newText;
+      }
+    } catch(e) {}
+    
+    // 3. Đồng bộ hóa title attribute
+    if (element.hasAttribute("title")) {
+      if (!element.hasAttribute("data-feedflix-original-title-attr")) {
+        element.setAttribute("data-feedflix-original-title-attr", element.getAttribute("title") || "");
+      }
+      element.setAttribute("title", newText);
+    }
+  },
+
+  /**
    * Xác định loại trang YouTube hiện tại và trả về selectors tương ứng
    */
   getSelectors() {
@@ -207,14 +246,8 @@ const FeedFlixEngine = {
     const titleEl = cardElement.querySelector(sel.title) || 
                     (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.title));
     if (titleEl && mockupData.title) {
-      if (!titleEl.hasAttribute("data-feedflix-original-text")) {
-        titleEl.setAttribute("data-feedflix-original-text", titleEl.textContent || "");
-      }
-      if (titleEl.hasAttribute("title") && !titleEl.hasAttribute("data-feedflix-original-title-attr")) {
-        titleEl.setAttribute("data-feedflix-original-title-attr", titleEl.getAttribute("title") || "");
-      }
-      titleEl.textContent = mockupData.title;
-      titleEl.setAttribute("title", mockupData.title);
+      this.forceTextUpdate(titleEl, mockupData.title);
+      console.log(`[FeedFlix Debug] Title Swap SUCCESS: set title to "${mockupData.title}"`);
     }
 
     // 5. THAY THẾ CHANNEL NAME
@@ -240,14 +273,7 @@ const FeedFlixEngine = {
     }
 
     if (channelEl && mockupData.channelName) {
-      if (!channelEl.hasAttribute("data-feedflix-original-text")) {
-        channelEl.setAttribute("data-feedflix-original-text", channelEl.textContent || "");
-      }
-      if (channelEl.hasAttribute("title") && !channelEl.hasAttribute("data-feedflix-original-title-attr")) {
-        channelEl.setAttribute("data-feedflix-original-title-attr", channelEl.getAttribute("title") || "");
-      }
-      channelEl.textContent = mockupData.channelName;
-      channelEl.setAttribute("title", mockupData.channelName);
+      this.forceTextUpdate(channelEl, mockupData.channelName);
       console.log(`[FeedFlix Debug] Channel Swap SUCCESS: set channelName to "${mockupData.channelName}"`);
     }
 
@@ -296,13 +322,7 @@ const FeedFlixEngine = {
       }
 
       if (descEl) {
-        if (!descEl.hasAttribute("data-feedflix-original-text")) {
-          descEl.setAttribute("data-feedflix-original-text", descEl.textContent || "");
-        }
-        descEl.textContent = mockupData.description;
-        if (descEl.setAttribute) {
-          descEl.setAttribute("title", mockupData.description);
-        }
+        this.forceTextUpdate(descEl, mockupData.description);
         console.log(`[FeedFlix Debug] Description Swap SUCCESS: set description to "${mockupData.description}"`);
       }
     }
@@ -348,6 +368,17 @@ const FeedFlixEngine = {
     swappedTexts.forEach(el => {
       el.textContent = el.getAttribute("data-feedflix-original-text");
       el.removeAttribute("data-feedflix-original-text");
+
+      // Khôi phục thuộc tính 'text' của Polymer nếu có
+      if (el.hasAttribute("data-feedflix-original-text-attr")) {
+        el.setAttribute("text", el.getAttribute("data-feedflix-original-text-attr"));
+        el.removeAttribute("data-feedflix-original-text-attr");
+      }
+      try {
+        if ('text' in el) {
+          el.text = el.textContent;
+        }
+      } catch(e) {}
     });
 
     // Khôi phục tất cả title attribute đã bị swap
