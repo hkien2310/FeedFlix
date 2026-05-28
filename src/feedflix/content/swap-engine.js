@@ -1,7 +1,7 @@
 /**
  * FeedFlix — content/swap-engine.js
  * Nhân can thiệp DOM tối ưu: Shadow DOM overlay builder, MutationObserver, click-to-select.
- * Giải quyết triệt để lỗi Polymer bằng cách inject sâu dưới cấp #dismissible.
+ * Giải quyết triệt để lỗi Polymer và đè CSS bằng kiến trúc đa bố cục (Responsive Layout Engines).
  */
 
 const FeedFlixEngine = {
@@ -64,8 +64,7 @@ const FeedFlixEngine = {
   injectShadowOverlay(cardElement, mockupData, targetIndex) {
     if (!cardElement) return false;
 
-    // TÌM CONTAINER HIỂN THỊ CẬP DƯỚI (#dismissible hoặc ytd-rich-grid-media)
-    // Việc này giúp giữ nguyên khung xương Web Component ngoài của YouTube, tránh lỗi sập Polymer.
+    // Tìm container hiển thị cập dưới (#dismissible hoặc ytd-rich-grid-media)
     const displayContainer = cardElement.querySelector("ytd-rich-grid-media, #dismissible, ytd-video-renderer > div, ytd-compact-video-renderer > div") || cardElement;
 
     // 1. Dọn dẹp mockup cũ trên container này nếu có sẵn
@@ -90,20 +89,40 @@ const FeedFlixEngine = {
       }
     }
 
-    // 5. Thiết kế Style cô lập trong Shadow DOM
+    // 5. Xác định Layout Class tương ứng với trang hiện tại
+    const url = window.location.href;
+    let layoutClass = "layout-home";
+    if (url.includes("/results")) {
+      layoutClass = "layout-search";
+    } else if (url.includes("/watch")) {
+      layoutClass = "layout-sidebar";
+    }
+
+    // 6. Thiết kế Style cô lập trong Shadow DOM phù hợp với từng Bố cục (Home/Search/Sidebar)
     const cssStyle = `
+      :host {
+        display: block !important;
+        width: 100% !important;
+        height: 100% !important;
+      }
+
       .mockup-card {
         display: flex;
-        flex-direction: column;
-        width: 100%;
-        height: 100%;
         position: relative;
         cursor: pointer;
         font-family: 'Roboto', 'Arial', sans-serif;
+        box-sizing: border-box;
         animation: feedflix-fade-in 0.3s ease-out;
       }
+
+      /* ==================== 1. HOMEPAGE LAYOUT (Dọc) ==================== */
+      .mockup-card.layout-home {
+        flex-direction: column;
+        width: 100%;
+        height: 100%;
+      }
       
-      .thumbnail-wrapper {
+      .layout-home .thumbnail-wrapper {
         position: relative;
         width: 100%;
         aspect-ratio: 16/9;
@@ -112,6 +131,125 @@ const FeedFlixEngine = {
         background-color: #0f0f15;
       }
       
+      .layout-home .details-container {
+        display: flex;
+        margin-top: 12px;
+        gap: 12px;
+        padding: 0 4px;
+      }
+      
+      .layout-home .avatar-img {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        object-fit: cover;
+        flex-shrink: 0;
+        background-color: #2a2a35;
+      }
+      
+      .layout-home .video-title {
+        font-size: 14px;
+        font-weight: 500;
+        color: #f1f1f1;
+        line-height: 20px;
+        margin-bottom: 4px;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      /* ==================== 2. SEARCH LAYOUT (Ngang lớn) ==================== */
+      .mockup-card.layout-search {
+        flex-direction: row;
+        width: 100%;
+        gap: 16px;
+        padding: 8px 0;
+      }
+
+      .layout-search .thumbnail-wrapper {
+        position: relative;
+        width: 360px;
+        min-width: 360px;
+        max-width: 360px;
+        aspect-ratio: 16/9;
+        border-radius: 12px;
+        overflow: hidden;
+        background-color: #0f0f15;
+      }
+
+      .layout-search .details-container {
+        display: flex;
+        flex-direction: column;
+        flex-grow: 1;
+        padding-top: 4px;
+      }
+
+      .layout-search .video-title {
+        font-size: 18px;
+        font-weight: 400;
+        color: #f1f1f1;
+        line-height: 26px;
+        margin-bottom: 8px;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .layout-search .channel-info-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 8px 0;
+      }
+
+      .layout-search .avatar-img {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        object-fit: cover;
+      }
+
+      /* ==================== 3. SIDEBAR LAYOUT (Ngang nhỏ) ==================== */
+      .mockup-card.layout-sidebar {
+        flex-direction: row;
+        width: 100%;
+        gap: 8px;
+        padding: 4px 0;
+      }
+
+      .layout-sidebar .thumbnail-wrapper {
+        position: relative;
+        width: 168px;
+        min-width: 168px;
+        aspect-ratio: 16/9;
+        border-radius: 8px;
+        overflow: hidden;
+        background-color: #0f0f15;
+      }
+
+      .layout-sidebar .details-container {
+        display: flex;
+        flex-direction: column;
+        flex-grow: 1;
+        overflow: hidden;
+      }
+
+      .layout-sidebar .video-title {
+        font-size: 13px;
+        font-weight: 500;
+        color: #f1f1f1;
+        line-height: 18px;
+        margin-bottom: 4px;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      /* ==================== COMMON STYLES ==================== */
       .thumbnail-img {
         width: 100%;
         height: 100%;
@@ -134,21 +272,12 @@ const FeedFlixEngine = {
         letter-spacing: 0.05em;
         z-index: 10;
       }
-      
-      .details-container {
-        display: flex;
-        margin-top: 12px;
-        gap: 12px;
-        padding: 0 4px;
-      }
-      
-      .avatar-img {
-        width: 36px;
-        height: 36px;
-        border-radius: 50%;
-        object-fit: cover;
-        flex-shrink: 0;
-        background-color: #2a2a35;
+
+      .layout-sidebar .badge-sandbox {
+        top: 4px;
+        left: 4px;
+        font-size: 8px;
+        padding: 2px 4px;
       }
       
       .meta-data {
@@ -156,19 +285,6 @@ const FeedFlixEngine = {
         flex-direction: column;
         flex-grow: 1;
         overflow: hidden;
-      }
-      
-      .video-title {
-        font-size: 14px;
-        font-weight: 500;
-        color: #f1f1f1;
-        line-height: 20px;
-        margin-bottom: 4px;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-        text-overflow: ellipsis;
       }
       
       .channel-name {
@@ -179,11 +295,19 @@ const FeedFlixEngine = {
         overflow: hidden;
         text-overflow: ellipsis;
       }
+
+      .layout-sidebar .channel-name {
+        font-size: 11px;
+      }
       
       .metrics-line {
         font-size: 12px;
         color: #aaa;
         line-height: 16px;
+      }
+
+      .layout-sidebar .metrics-line {
+        font-size: 11px;
       }
 
       @keyframes feedflix-fade-in {
@@ -194,14 +318,39 @@ const FeedFlixEngine = {
 
     const badgeText = chrome.i18n.getMessage("sandboxBadge") || "FeedFlix Sandbox";
 
-    // 7. Dựng cấu trúc HTML Mockup
-    shadowRoot.innerHTML = `
-      <style>${cssStyle}</style>
-      <div class="mockup-card">
-        <div class="thumbnail-wrapper">
-          <div class="badge-sandbox">${badgeText}</div>
-          <img class="thumbnail-img" src="${mockupData.thumbnail}" alt="Custom Thumbnail">
+    // 7. DỰNG CẤU TRÚC HTML MOCKUP TƯƠNG THÍCH ĐA BỐ CỤC
+    let detailsHTML = "";
+    if (layoutClass === "layout-search") {
+      detailsHTML = `
+        <div class="details-container">
+          <h3 class="video-title">${this.escapeHTML(mockupData.title || "Video Title Mockup")}</h3>
+          <div class="metrics-line">
+            <span>${this.escapeHTML(mockupData.views || "150K views")}</span>
+            <span>•</span>
+            <span>${this.escapeHTML(mockupData.uploadTime || "3 hours ago")}</span>
+          </div>
+          <div class="channel-info-row">
+            ${channelAvatar ? `<img class="avatar-img" src="${channelAvatar}" alt="Avatar">` : ""}
+            <div class="channel-name">${this.escapeHTML(mockupData.channelName || "Channel Name")}</div>
+          </div>
         </div>
+      `;
+    } else if (layoutClass === "layout-sidebar") {
+      detailsHTML = `
+        <div class="details-container">
+          <h3 class="video-title">${this.escapeHTML(mockupData.title || "Video Title Mockup")}</h3>
+          <div class="meta-data">
+            <div class="channel-name">${this.escapeHTML(mockupData.channelName || "Channel Name")}</div>
+            <div class="metrics-line">
+              <span>${this.escapeHTML(mockupData.views || "150K views")}</span>
+              <span>•</span>
+              <span>${this.escapeHTML(mockupData.uploadTime || "3 hours ago")}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    } else { // layout-home
+      detailsHTML = `
         <div class="details-container">
           ${channelAvatar ? `<img class="avatar-img" src="${channelAvatar}" alt="Avatar">` : ""}
           <div class="meta-data">
@@ -214,11 +363,21 @@ const FeedFlixEngine = {
             </div>
           </div>
         </div>
+      `;
+    }
+
+    shadowRoot.innerHTML = `
+      <style>${cssStyle}</style>
+      <div class="mockup-card ${layoutClass}">
+        <div class="thumbnail-wrapper">
+          <div class="badge-sandbox">${badgeText}</div>
+          <img class="thumbnail-img" src="${mockupData.thumbnail}" alt="Custom Thumbnail">
+        </div>
+        ${detailsHTML}
       </div>
     `;
 
-    // 8. Ẩn toàn bộ phần tử hiển thị gốc của YouTube TRÊN DISPLAY CONTAINER NÀY
-    // (Bảo toàn nguyên vẹn các thành phần bao bọc cao hơn)
+    // 8. Ẩn toàn bộ phần tử hiển thị gốc của YouTube trên displayContainer
     Array.from(displayContainer.children).forEach(child => {
       if (child !== host) {
         child.setAttribute("data-feedflix-original-display", child.style.display || "block");
@@ -253,7 +412,6 @@ const FeedFlixEngine = {
     hosts.forEach(host => {
       const container = host.parentNode;
       if (container) {
-        // Hiện lại toàn bộ phần tử gốc
         Array.from(container.children).forEach(child => {
           if (child !== host) {
             const originalDisplay = child.getAttribute("data-feedflix-original-display");
@@ -289,7 +447,6 @@ const FeedFlixEngine = {
   startDOMObserver() {
     if (this.observer) return;
 
-    // Tìm node cha của feed YouTube
     const targetNode = document.querySelector("ytd-browse, ytd-search, #page-manager, body");
     if (!targetNode) return;
 
@@ -337,10 +494,8 @@ const FeedFlixEngine = {
     if (this.isSelectMode) return;
     this.isSelectMode = true;
 
-    // Phủ lớp styling neon hover lên body
     document.body.classList.add("feedflix-selection-active");
 
-    // Lắng nghe sự kiện hover (mouseover) và click
     this.handleMouseOver = this.onMouseOver.bind(this);
     this.handleMouseOut = this.onMouseOut.bind(this);
     this.handleSelectClick = this.onSelectClick.bind(this);
