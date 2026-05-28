@@ -34,6 +34,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       
       else if (message.action === "RESET_FEED") {
         const success = FeedFlixEngine.resetFeed();
+        
+        // Gỡ bỏ toàn bộ filter class trên body
+        document.body.classList.remove("feedflix-blur-all", "feedflix-grayscale-all", "feedflix-mobile-all");
+        
         sendResponse({
           status: success ? "success" : "error",
           message: success ? "Feed fully restored" : "Feed restoration failed"
@@ -43,6 +47,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       else if (message.action === "START_SELECT_MODE") {
         FeedFlixEngine.startSelectMode();
         sendResponse({ status: "success", message: "Selection mode active" });
+      }
+
+      // Phase 2: Áp dụng các bộ lọc thẩm mỹ lên toàn trang
+      else if (message.action === "APPLY_FILTER") {
+        const { filter, value } = message.payload;
+        const className = `feedflix-${filter}-all`;
+        
+        if (value) {
+          document.body.classList.add(className);
+        } else {
+          document.body.classList.remove(className);
+        }
+        
+        sendResponse({
+          status: "success",
+          message: `Filter ${filter} toggled to ${value}`
+        });
       }
     } catch (error) {
       console.error("FeedFlix Content Listener Error:", error);

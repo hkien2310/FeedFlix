@@ -1,6 +1,6 @@
 /**
  * FeedFlix — content/content.css
- * Stylesheet được chèn trực tiếp vào youtube.com: Hiển thị viền neon highlight, thay đổi con trỏ chuột.
+ * Stylesheet được chèn trực tiếp vào youtube.com: Hiển thị viền neon highlight, thay đổi con trỏ, và các bộ lọc thẩm mỹ Pro.
  */
 
 /* Lớp phủ viền neon tím khi rê chuột chọn video card đích */
@@ -28,4 +28,44 @@ body.feedflix-selection-active * {
   margin: 0 !important;
   padding: 0 !important;
   box-sizing: border-box !important;
+}
+
+/* ==========================================================================
+   PHASE 2: PRO AESTHETIC FILTERS (ÁP DỤNG TRÊN TOÀN BỘ FEED YOUTUBE)
+   ========================================================================== */
+
+/* 1. Squint Test (Blur) */
+body.feedflix-blur-all ytd-rich-grid-row,
+body.feedflix-blur-all ytd-rich-grid-media,
+body.feedflix-blur-all ytd-video-renderer,
+body.feedflix-blur-all ytd-compact-video-renderer,
+body.feedflix-blur-all .feedflix-mockup-host {
+  filter: blur(6px) !important;
+  transition: filter 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* 2. Value Contrast (Grayscale) */
+body.feedflix-grayscale-all ytd-rich-grid-row,
+body.feedflix-grayscale-all ytd-rich-grid-media,
+body.feedflix-grayscale-all ytd-video-renderer,
+body.feedflix-grayscale-all ytd-compact-video-renderer,
+body.feedflix-grayscale-all .feedflix-mockup-host {
+  filter: grayscale(100%) !important;
+  transition: filter 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* 3. Mobile Viewport Simulator */
+body.feedflix-mobile-all {
+  background-color: #030303 !important;
+  transition: background-color 0.3s ease !important;
+}
+
+body.feedflix-mobile-all #page-manager,
+body.feedflix-mobile-all ytd-app {
+  max-width: 480px !important;
+  margin: 0 auto !important;
+  box-shadow: 0 0 50px rgba(139, 92, 246, 0.3) !important;
+  border-left: 1px solid rgba(139, 92, 246, 0.2) !important;
+  border-right: 1px solid rgba(139, 92, 246, 0.2) !important;
+  transition: max-width 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
 }

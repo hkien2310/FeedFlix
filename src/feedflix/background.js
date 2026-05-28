@@ -23,7 +23,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (
         message.action === "SWAP_THUMBNAIL" ||
         message.action === "RESET_FEED" ||
-        message.action === "START_SELECT_MODE"
+        message.action === "START_SELECT_MODE" ||
+        message.action === "APPLY_FILTER"
       ) {
         // Lấy active tab của window hiện tại
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });

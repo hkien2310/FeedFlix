@@ -1,6 +1,6 @@
 /**
  * FeedFlix — sidepanel/sidepanel.js
- * Logic điều khiển giao diện Side Panel: Upload, lưu trữ, gửi message, hiển thị Toast.
+ * Logic điều khiển giao diện Side Panel: Upload, lưu trữ, gửi message, hiển thị Toast, tích hợp ExtPay Pro và bộ lọc thẩm mỹ.
  */
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -36,19 +36,30 @@ document.addEventListener("DOMContentLoaded", async () => {
   const elBtnLang = document.getElementById("btn-lang");
   
   // Pro filters & Presets elements
-  const elProGates = document.querySelectorAll(".pro-gate");
   const elInputPresetName = document.getElementById("input-preset-name");
   const elBtnSavePreset = document.getElementById("btn-save-preset");
   const elPresetsList = document.getElementById("presets-list");
 
-  let proUnlocked = false; // Mặc định là false cho Free Tier
+  // Filter elements
+  const elFilterBlur = document.getElementById("filter-blur");
+  const elFilterGrayscale = document.getElementById("filter-grayscale");
+  const elFilterMobile = document.getElementById("filter-mobile");
+  const elProSection = document.querySelector(".pro-section");
 
-  // 2. Khởi tạo trạng thái ban đầu từ Storage
+  let proUnlocked = false; // Mặc định là false cho Free Tier
+  let extpay = null;
+
+  // Khởi tạo ExtPay nếu SDK khả dụng
+  if (typeof ExtPay !== "undefined") {
+    // Đăng ký ID duy nhất cho FeedFlix trên ExtensionPay (dùng ID test hoặc official của bạn)
+    extpay = ExtPay("feedflix-youtube-sandbox");
+  }
+
+  // Khởi tạo Trạng thái ban đầu từ Storage và đồng bộ hóa ExtPay
   await initPanelState();
 
   // --- LOGIC 1: UPLOAD THUMBNAIL (Drag & Drop + File selector) ---
   elUploadZone.addEventListener("click", (e) => {
-    // Tránh click trùng khi bấm nút xóa ảnh preview
     if (e.target !== elBtnDeletePreview) {
       elFileThumbnail.click();
     }
@@ -99,14 +110,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     reader.onload = async (event) => {
       const base64Data = event.target.result;
       
-      // Tối ưu hóa: Nén ảnh bằng Canvas ở client trước khi lưu trữ
+      // Nén ảnh bằng Canvas ở client trước khi lưu trữ
       const optimizedBase64 = await compressImage(base64Data, 1280, 720, 0.85);
 
       elPreviewImg.src = optimizedBase64;
       elPreviewContainer.classList.remove("hidden");
       elUploadPrompt.classList.add("hidden");
       
-      // Lưu vào session storage để tránh rò rỉ bộ nhớ local storage
       await FeedFlixStorage.setSession("mockup_thumbnail", optimizedBase64);
     };
     reader.readAsDataURL(file);
@@ -131,7 +141,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     await FeedFlixStorage.setSession("mockup_time", elInputTime.value);
   });
 
-  // Upload avatar kênh
   elBtnAvatarUpload.addEventListener("click", () => elFileAvatar.click());
   elFileAvatar.addEventListener("change", (e) => {
     const file = e.target.files[0];
@@ -162,7 +171,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     elBtnSelectTarget.querySelector("span:not(.btn-icon)").textContent = activeText;
     
     try {
-      // Gửi message xuống content script qua background logic
       const response = await chrome.runtime.sendMessage({ action: "START_SELECT_MODE" });
       if (response && response.status === "error") {
         handleRelayError(response.message);
@@ -183,7 +191,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // --- LOGIC 4: INJECT MOCKUP ---
   elBtnInject.addEventListener("click", async () => {
-    // Đọc toàn bộ dữ liệu từ session storage
     const thumbnail = await FeedFlixStorage.getSession("mockup_thumbnail");
     const title = await FeedFlixStorage.getSession("mockup_title", "");
     const channelName = await FeedFlixStorage.getSession("mockup_channel_name", "");
@@ -224,14 +231,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // --- LOGIC 5: RESET FEED ---
+  // --- LOGIC 5: RESET FEED & FILTERS ---
   elBtnReset.addEventListener("click", async () => {
     try {
       const response = await chrome.runtime.sendMessage({ action: "RESET_FEED" });
       if (response && response.status === "success") {
         showToast(chrome.i18n.getMessage("resetSuccess") || "YouTube feed restored!", "success");
-        // Xóa index đã chọn
         await FeedFlixStorage.setSession("mockup_target_index", 0);
+        
+        // Reset toàn bộ filter check-boxes trên Side Panel
+        elFilterBlur.checked = false;
+        elFilterGrayscale.checked = false;
+        elFilterMobile.checked = false;
       } else {
         handleRelayError(response ? response.message : "Error resetting");
       }
@@ -258,7 +269,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     elContainer.appendChild(elToast);
 
-    // Tự động gỡ bỏ sau 3.5 giây
     setTimeout(() => {
       if (elToast.parentNode) {
         elToast.style.animation = "toast-fade-out 0.3s forwards";
@@ -267,12 +277,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     }, 3500);
   }
 
-  // --- LOGIC 7: DỊCH NGÔN NGỮ HƯỚNG DẪN CHROME ---
+  // --- LOGIC 7: DỊCH NGÔN NGỮ CHROME ---
   elBtnLang.addEventListener("click", () => {
     const viMsg = "Giao diện FeedFlix tự động thay đổi theo ngôn ngữ hiển thị hệ thống của trình duyệt Chrome (English / Tiếng Việt).";
     const enMsg = "FeedFlix interface dynamically adapts to your Chrome browser display language (English / Tiếng Việt).";
-    
-    // Hiện thông báo song ngữ siêu thân thiện
     showToast(chrome.i18n.getUILanguage().startsWith("vi") ? viMsg : enMsg, "info");
   });
 
@@ -282,10 +290,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       const { targetIndex, originalTitle, originalChannel } = message.payload;
       
       (async () => {
-        // Lưu index đích vào storage session
         await FeedFlixStorage.setSession("mockup_target_index", targetIndex);
         
-        // Smart Fill: Tự động điền metadata gốc nếu trường nhập trống để tăng trải nghiệm UX!
+        // Smart Fill
         if (!elInputTitle.value.trim() && originalTitle) {
           elInputTitle.value = originalTitle;
           elCharCounter.textContent = `${originalTitle.length}/100`;
@@ -300,17 +307,130 @@ document.addEventListener("DOMContentLoaded", async () => {
         showToast(`Đã chọn video ở vị trí #${targetIndex + 1}! Sẵn sàng chèn mockup.`, "success");
         sendResponse({ status: "acknowledged" });
       })();
-      return true; // async channel open
+      return true;
     }
   });
 
+  // --- LOGIC 9: PRO AESTHETIC FILTERS (PHASE 2) ---
+  
+  elFilterBlur.addEventListener("change", (e) => {
+    sendFilterMessage("blur", e.target.checked);
+  });
+
+  elFilterGrayscale.addEventListener("change", (e) => {
+    sendFilterMessage("grayscale", e.target.checked);
+  });
+
+  elFilterMobile.addEventListener("change", (e) => {
+    sendFilterMessage("mobile", e.target.checked);
+  });
+
+  async function sendFilterMessage(filterName, isEnabled) {
+    try {
+      const response = await chrome.runtime.sendMessage({
+        action: "APPLY_FILTER",
+        payload: {
+          filter: filterName,
+          value: isEnabled
+        }
+      });
+      if (response && response.status === "error") {
+        handleRelayError(response.message);
+      }
+    } catch (err) {
+      console.error(err);
+      handleRelayError(err.message);
+    }
+  }
+
+  // --- LOGIC 10: EXTPAY STRIPE GATEWAY (PHASE 3) ---
+
+  async function syncExtPayStatus() {
+    if (!extpay) return;
+    try {
+      // Gọi lên ExtPay server để kiểm tra xem user đã trả phí chưa
+      const user = await extpay.getUser();
+      proUnlocked = user.paid;
+      
+      // Cache trạng thái Pro vào local storage để có thể truy xuất offline lập tức
+      await FeedFlixStorage.setLocal("pro_unlocked", proUnlocked);
+    } catch (error) {
+      console.warn("FeedFlix: ExtPay sync offline fallback initialized:", error);
+      // Nếu offline, sử dụng trạng thái Pro đã được cache từ trước
+      proUnlocked = await FeedFlixStorage.getLocal("pro_unlocked", false);
+    }
+    
+    updateProFeaturesUI();
+  }
+
+  function updateProFeaturesUI() {
+    const elHeaderTitle = elProSection.querySelector(".section-title");
+    const elProTag = elProSection.querySelector(".pro-tag");
+    
+    // Gỡ bỏ listeners click gác cũ
+    const elControlRows = elProSection.querySelectorAll(".control-row");
+    elControlRows.forEach(row => {
+      row.removeEventListener("click", handleProGateClick, true);
+    });
+
+    const elGates = elProSection.querySelectorAll(".pro-gate");
+
+    if (proUnlocked) {
+      // 1. Nếu đã unlock Pro
+      elProTag.textContent = "ACTIVE";
+      elProTag.style.background = "linear-gradient(135deg, #10b981, #059669)";
+      elProTag.style.boxShadow = "0 2px 4px rgba(16, 185, 129, 0.3)";
+      elHeaderTitle.textContent = chrome.i18n.getMessage("proUnlockedTitle") || "FeedFlix Pro Active";
+      
+      // Mở khóa checkbox toggles
+      elGates.forEach(el => el.disabled = false);
+
+      // Ẩn nút nâng cấp nếu có
+      const elUpgradeBtn = document.getElementById("btn-upgrade-pro");
+      if (elUpgradeBtn) elUpgradeBtn.remove();
+
+    } else {
+      // 2. Nếu là bản Free
+      elGates.forEach(el => {
+        el.disabled = true;
+        // Bắt bắt sự kiện click ở capture phase để ngăn toggle và gợi ý nâng cấp
+        el.parentNode.parentNode.addEventListener("click", handleProGateClick, true);
+      });
+
+      // Tạo nút nâng cấp nếu chưa có
+      if (!document.getElementById("btn-upgrade-pro")) {
+        const btnUpgrade = document.createElement("button");
+        btnUpgrade.id = "btn-upgrade-pro";
+        btnUpgrade.className = "btn-action btn-primary";
+        btnUpgrade.style.marginTop = "14px";
+        btnUpgrade.style.background = "linear-gradient(135deg, #ec4899, #8b5cf6)";
+        btnUpgrade.style.boxShadow = "0 0 15px rgba(236, 72, 153, 0.4)";
+        btnUpgrade.innerHTML = `<span class="btn-icon">💎</span> <span>${chrome.i18n.getMessage("upgradeBtn") || "Upgrade to Pro ($4.99)"}</span>`;
+        
+        btnUpgrade.addEventListener("click", () => {
+          if (extpay) {
+            extpay.openPaymentPage();
+            showToast("Đang mở trang thanh toán Stripe Checkout...", "info");
+          } else {
+            showToast("ExtPay Server tạm thời ngắt kết nối. Vui lòng thử lại sau!", "error");
+          }
+        });
+        
+        elProSection.appendChild(btnUpgrade);
+      }
+    }
+  }
+
+  function handleProGateClick(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const upgradeMsg = chrome.i18n.getMessage("upgradeBtn") || "Nâng cấp Pro để mở khóa các bộ lọc thẩm mỹ cao cấp!";
+    showToast(`🔒 ${upgradeMsg}`, "error");
+  }
+
   // --- CÁC HÀM TRỢ GIÚP (HELPERS) ---
 
-  /**
-   * Khởi chạy nạp trạng thái lưu tạm khi Side Panel mở lại
-   */
   async function initPanelState() {
-    // Đọc ảnh thumbnail
     const thumbnail = await FeedFlixStorage.getSession("mockup_thumbnail");
     if (thumbnail) {
       elPreviewImg.src = thumbnail;
@@ -318,48 +438,42 @@ document.addEventListener("DOMContentLoaded", async () => {
       elUploadPrompt.classList.add("hidden");
     }
 
-    // Đọc tiêu đề
     const title = await FeedFlixStorage.getSession("mockup_title", "");
     elInputTitle.value = title;
     elCharCounter.textContent = `${title.length}/100`;
 
-    // Đọc tên kênh
     elInputChannelName.value = await FeedFlixStorage.getSession("mockup_channel_name", "");
 
-    // Đọc avatar
     const avatar = await FeedFlixStorage.getSession("mockup_channel_avatar");
     if (avatar) {
       elAvatarPreview.src = avatar;
       elAvatarPreviewContainer.classList.remove("hidden");
     }
 
-    // Đọc views & time
     elInputViews.value = await FeedFlixStorage.getSession("mockup_views", "");
     elInputTime.value = await FeedFlixStorage.getSession("mockup_time", "");
 
-    // Kiểm tra trạng thái Pro
+    // Đọc Pro Status offline cache trước
     proUnlocked = await FeedFlixStorage.getLocal("pro_unlocked", false);
-    updateProFeaturesGating();
+    updateProFeaturesUI();
+
+    // Sync Pro Status trực tuyến từ ExtPay API
+    if (extpay) {
+      await syncExtPayStatus();
+    }
     
-    // Nạp danh sách Presets
     await renderPresets();
   }
 
-  /**
-   * Xử lý lỗi truyền dẫn tin nhắn
-   */
   function handleRelayError(msg) {
     if (msg === "activeTabIsNotYouTube" || msg.includes("Could not establish connection")) {
-      const localizedError = chrome.i18n.getMessage("activeTabIsNotYouTube") || "Please open a live YouTube tab first!";
+      const localizedError = chrome.i18n.getMessage("activeTabIsNotYouTube") || "Vui lòng mở tab YouTube trước khi thực hiện hành động này!";
       showToast(localizedError, "error");
     } else {
       showToast(`Lỗi: ${msg}`, "error");
     }
   }
 
-  /**
-   * Nén ảnh bằng Canvas API ở phía client
-   */
   function compressImage(base64Str, maxWidth, maxHeight, quality) {
     return new Promise((resolve) => {
       const img = new Image();
@@ -369,7 +483,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         let width = img.width;
         let height = img.height;
 
-        // Tính toán tỷ lệ scale
         if (width > height) {
           if (width > maxWidth) {
             height *= maxWidth / width;
@@ -388,36 +501,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, width, height);
 
-        // Trả về data url nén dạng JPEG
         resolve(canvas.toDataURL("image/jpeg", quality));
       };
-      img.onerror = () => resolve(base64Str); // Fallback nếu lỗi load ảnh
+      img.onerror = () => resolve(base64Str);
     });
   }
 
-  // --- CÁC TÍNH NĂNG PRO PHỤ THUỘC TRẠNG THÁI PRO (PHASE 2 & 3) ---
-
-  function updateProFeaturesGating() {
-    elProGates.forEach(checkbox => {
-      if (!proUnlocked) {
-        checkbox.disabled = true;
-        // Bắt click để hiện toast gụi ý Pro
-        checkbox.parentNode.addEventListener("click", handleProGateClick, true);
-      } else {
-        checkbox.disabled = false;
-        checkbox.parentNode.removeEventListener("click", handleProGateClick, true);
-      }
-    });
-  }
-
-  function handleProGateClick(e) {
-    if (!proUnlocked) {
-      e.preventDefault();
-      e.stopPropagation();
-      const upgradeMsg = chrome.i18n.getMessage("upgradeBtn") || "Nâng cấp Pro ($4.99/mo) để mở khóa các bộ lọc thẩm mỹ cao cấp!";
-      showToast(`🔒 ${upgradeMsg}`, "error");
-    }
-  }
+  // --- PRESET CRUD IMPLEMENTATION ---
 
   async function renderPresets() {
     const presets = await FeedFlixStorage.getLocal("presets", []);
@@ -436,7 +526,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         <button class="btn-preset-delete" title="Xóa">✕</button>
       `;
 
-      // Nạp Preset khi click
       elItem.querySelector(".preset-name").addEventListener("click", async () => {
         elInputTitle.value = preset.title;
         elCharCounter.textContent = `${preset.title.length}/100`;
@@ -444,7 +533,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         elInputViews.value = preset.views;
         elInputTime.value = preset.uploadTime;
 
-        // Lưu session
         await FeedFlixStorage.setSession("mockup_title", preset.title);
         await FeedFlixStorage.setSession("mockup_channel_name", preset.channelName);
         await FeedFlixStorage.setSession("mockup_views", preset.views);
@@ -470,7 +558,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         showToast(`Đã nạp Preset [${preset.name}]!`, "success");
       });
 
-      // Xóa Preset khi click
       elItem.querySelector(".btn-preset-delete").addEventListener("click", async (e) => {
         e.stopPropagation();
         let currentPresets = await FeedFlixStorage.getLocal("presets", []);
@@ -484,7 +571,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  // Lưu preset
   elBtnSavePreset.addEventListener("click", async () => {
     const name = elInputPresetName.value.trim();
     if (!name) {
@@ -494,7 +580,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const presets = await FeedFlixStorage.getLocal("presets", []);
     
-    // Kiểm tra giới hạn bản Free (Tối đa 3 presets)
+    // Giới hạn bản Free (Tối đa 3 presets)
     if (!proUnlocked && presets.length >= 3) {
       showToast("🔒 Bản Free giới hạn lưu tối đa 3 Presets. Vui lòng nâng cấp Pro!", "error");
       return;
