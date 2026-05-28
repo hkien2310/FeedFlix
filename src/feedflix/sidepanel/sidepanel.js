@@ -439,7 +439,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // --- LOGIC 8: LẮNG NGHE CHỌN MỤC TIÊU TỪ TAB YOUTUBE ---
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === "TARGET_SELECTED") {
-      const { targetIndex, originalTitle, originalChannel } = message.payload;
+      const { targetIndex, originalTitle, originalChannel, originalDescription } = message.payload;
       
       (async () => {
         await FeedFlixStorage.setSession("mockup_target_index", targetIndex);
@@ -453,6 +453,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!elInputChannelName.value.trim() && originalChannel) {
           elInputChannelName.value = originalChannel;
           await FeedFlixStorage.setSession("mockup_channel_name", originalChannel);
+        }
+        if (!elInputDescription.value.trim() && originalDescription) {
+          elInputDescription.value = originalDescription;
+          await FeedFlixStorage.setSession("mockup_description", originalDescription);
         }
 
         resetSelectTargetButton();

@@ -244,16 +244,22 @@ const FeedFlixEngine = {
     }
     // 7. THAY THẾ DESCRIPTION (trang search có description snippet)
     if (mockupData.description) {
-      // Trên trang search, description nằm trong #description-text hoặc yt-formatted-string dưới metadata
+      // Tìm mô tả qua danh sách selectors rộng
       const descEl = cardElement.querySelector("#description-text yt-formatted-string") ||
                      cardElement.querySelector("#description-text") ||
                      cardElement.querySelector(".metadata-snippet-text") ||
+                     cardElement.querySelector("#metadata-snippet") ||
+                     cardElement.querySelector(".ytd-video-renderer[id='description-text']") ||
+                     cardElement.querySelector("[class*='snippet-text']") ||
                      cardElement.querySelector("[class*='snippet']");
       if (descEl) {
         if (!descEl.hasAttribute("data-feedflix-original-text")) {
           descEl.setAttribute("data-feedflix-original-text", descEl.textContent || "");
         }
         descEl.textContent = mockupData.description;
+        if (descEl.setAttribute) {
+          descEl.setAttribute("title", mockupData.description);
+        }
       }
     }
 
@@ -478,16 +484,22 @@ const FeedFlixEngine = {
         const sel = this.getSelectors();
         const titleEl = card.querySelector(sel.title) || card.querySelector(window.YOUTUBE_SELECTORS.fallback.title);
         const channelEl = card.querySelector(sel.channelName) || card.querySelector(window.YOUTUBE_SELECTORS.fallback.channelName);
+        const descEl = card.querySelector("#description-text yt-formatted-string") ||
+                       card.querySelector("#description-text") ||
+                       card.querySelector(".metadata-snippet-text") ||
+                       card.querySelector("[class*='snippet']");
         
         const originalTitle = titleEl ? titleEl.textContent.trim() : "";
         const originalChannel = channelEl ? channelEl.textContent.trim() : "";
+        const originalDescription = descEl ? descEl.textContent.trim() : "";
 
         chrome.runtime.sendMessage({
           action: "TARGET_SELECTED",
           payload: {
             targetIndex,
             originalTitle,
-            originalChannel
+            originalChannel,
+            originalDescription
           }
         });
       }

@@ -14,7 +14,7 @@ const YOUTUBE_SELECTORS = {
     title: "#video-title, #video-title-link, h3 a",
     thumbnailContainer: "ytd-thumbnail, #thumbnail, yt-thumbnail-view-model, a.ytLockupViewModelContentImage",
     thumbnailImg: "img#img, img.yt-core-image, img",
-    channelName: "ytd-channel-name #text, #channel-name #text, yt-formatted-string#text",
+    channelName: "ytd-channel-name a, #channel-name a, #channel-info a, ytd-channel-name yt-formatted-string, #channel-name yt-formatted-string, ytd-channel-name #text, #channel-name #text, yt-formatted-string#text",
     channelAvatar: "#avatar-link img, yt-img-shadow #img, yt-image img, img"
   },
   // Trang kết quả tìm kiếm
@@ -23,7 +23,7 @@ const YOUTUBE_SELECTORS = {
     title: "#video-title, h3 a",
     thumbnailContainer: "ytd-thumbnail, #thumbnail, yt-thumbnail-view-model, a.ytLockupViewModelContentImage",
     thumbnailImg: "img#img, img.yt-core-image, img",
-    channelName: "ytd-channel-name #text, #channel-name #text, yt-formatted-string#text",
+    channelName: "ytd-channel-name a, #channel-name a, #channel-info a, ytd-channel-name yt-formatted-string, #channel-name yt-formatted-string, ytd-channel-name #text, #channel-name #text, yt-formatted-string#text",
     channelAvatar: "#avatar-link img, yt-img-shadow #img, yt-image img, img"
   },
   // Cột đề xuất bên phải (khi đang xem video)
@@ -32,7 +32,7 @@ const YOUTUBE_SELECTORS = {
     title: "#video-title, span#video-title",
     thumbnailContainer: "ytd-thumbnail, #thumbnail, yt-thumbnail-view-model, a.ytLockupViewModelContentImage",
     thumbnailImg: "img#img, img.yt-core-image, img",
-    channelName: "ytd-channel-name #text, #channel-name #text, yt-formatted-string#text",
+    channelName: "ytd-channel-name a, #channel-name a, #channel-info a, ytd-channel-name yt-formatted-string, #channel-name yt-formatted-string, ytd-channel-name #text, #channel-name #text, yt-formatted-string#text",
     channelAvatar: "yt-img-shadow #img, yt-image img, img"
   },
   // Bộ fallback thông minh nếu YouTube thay đổi cấu trúc hoàn toàn

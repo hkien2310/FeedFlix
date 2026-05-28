@@ -10,8 +10,6 @@
   border-radius: 12px !important;
   box-shadow: 0 0 20px rgba(139, 92, 246, 0.65) !important;
   transition: outline 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1) !important;
-  position: relative !important;
-  z-index: 10000 !important;
 }
 
 /* Lớp phủ viền neon ngọc lục bảo (Emerald Green) khi đã chọn thành công video card */
@@ -21,8 +19,6 @@
   border-radius: 12px !important;
   box-shadow: 0 0 25px rgba(16, 185, 129, 0.7) !important;
   transition: outline 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
-  position: relative !important;
-  z-index: 9999 !important;
 }
 
 /* Khi chế độ click-to-select đang hoạt động, đổi con trỏ chuột toàn màn hình */
