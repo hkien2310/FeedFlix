@@ -80,5 +80,8 @@
   },
   "noPresets": {
     "message": "No presets saved."
+  },
+  "reloadPrompt": {
+    "message": "FeedFlix needs to reload this YouTube page to connect with the Sandbox environment. Reload the page now?"
   }
 }

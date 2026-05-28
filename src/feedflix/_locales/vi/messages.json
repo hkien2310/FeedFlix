@@ -80,5 +80,8 @@
   },
   "noPresets": {
     "message": "Chưa có Preset nào."
+  },
+  "reloadPrompt": {
+    "message": "FeedFlix cần tải lại trang YouTube này để kết nối môi trường Sandbox. Tải lại trang ngay bây giờ chứ?"
   }
 }

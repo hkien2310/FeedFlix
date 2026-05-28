@@ -624,11 +624,21 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function handleRelayError(msg) {
-    if (msg === "activeTabIsNotYouTube" || msg.includes("Could not establish connection")) {
+    const errorStr = String(msg || "");
+    if (errorStr.includes("Could not establish connection") || errorStr.includes("Receiving end does not exist")) {
+      const confirmReload = confirm(getTranslation("reloadPrompt", "FeedFlix cần tải lại trang YouTube này để kết nối môi trường Sandbox. Tải lại trang ngay bây giờ chứ?"));
+      if (confirmReload) {
+        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+          if (tabs[0] && tabs[0].id) {
+            chrome.tabs.reload(tabs[0].id);
+          }
+        });
+      }
+    } else if (errorStr === "activeTabIsNotYouTube") {
       const localizedError = getTranslation("activeTabIsNotYouTube", "Please open a YouTube tab before performing this action!");
       showToast(localizedError, "error");
     } else {
-      showToast(`Lỗi: ${msg}`, "error");
+      showToast(`Lỗi: ${errorStr}`, "error");
     }
   }
 
