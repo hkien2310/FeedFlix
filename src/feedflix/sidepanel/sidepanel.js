@@ -9,6 +9,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     FeedFlixI18n.translateDOM();
   }
 
+  // --- KẾT NỐI PORT ĐỂ PHÁT HIỆN KHI ĐÓNG SIDE PANEL ---
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    const activeTab = tabs[0];
+    if (activeTab && activeTab.id) {
+      chrome.runtime.connect({ name: `feedflix-panel-port-${activeTab.id}` });
+    }
+  });
+
   // Khai báo các elements
   const elUploadZone = document.getElementById("upload-zone");
   const elFileThumbnail = document.getElementById("file-thumbnail");
