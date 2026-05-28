@@ -37,6 +37,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   const elPreviewImg = document.getElementById("upload-preview");
   const elBtnDeletePreview = document.getElementById("btn-delete-preview");
 
+  // Carousel elements declared early to prevent reference errors during initPanelState
+  const elBtnPrevThumb = document.getElementById("btn-prev-thumb");
+  const elBtnNextThumb = document.getElementById("btn-next-thumb");
+  const elCarouselIndicator = document.getElementById("carousel-indicator");
+  const elCarouselControls = document.getElementById("carousel-controls");
+
   const elInputTitle = document.getElementById("input-title");
   const elCharCounter = document.getElementById("char-counter");
   const elInputChannelName = document.getElementById("input-channel-name");
@@ -78,10 +84,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   await initPanelState();
 
   // --- LOGIC 1: UPLOAD THUMBNAIL & QUICK-SWAP CAROUSEL ---
-  const elBtnPrevThumb = document.getElementById("btn-prev-thumb");
-  const elBtnNextThumb = document.getElementById("btn-next-thumb");
-  const elCarouselIndicator = document.getElementById("carousel-indicator");
-  const elCarouselControls = document.getElementById("carousel-controls");
 
   elUploadZone.addEventListener("click", (e) => {
     // Chỉ kích hoạt click input nếu KHÔNG bấm trúng các nút điều hướng hoặc xóa preview
