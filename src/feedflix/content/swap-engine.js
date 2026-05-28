@@ -156,18 +156,23 @@ const FeedFlixEngine = {
     // 2. THU THẬP TẤT CẢ <img> trong card (xuyên Shadow DOM)
     const allImages = this.findAllImages(cardElement);
     
-    // Phân loại ảnh theo src pattern
+    // Phân loại ảnh theo role đánh dấu hoặc theo src pattern
     const thumbnailImg = allImages.find(img => 
-      img.src && (img.src.includes("ytimg.com") || img.src.includes("i.ytimg"))
+      img.getAttribute("data-feedflix-role") === "thumbnail" ||
+      (!img.hasAttribute("data-feedflix-role") && img.src && (img.src.includes("ytimg.com") || img.src.includes("i.ytimg")))
     );
     const avatarImg = allImages.find(img => 
-      img.src && img.src.includes("ggpht.com") && img !== thumbnailImg
+      img.getAttribute("data-feedflix-role") === "avatar" ||
+      (!img.hasAttribute("data-feedflix-role") && img.src && img.src.includes("ggpht.com") && img !== thumbnailImg)
     );
 
     console.log("FeedFlix: Found", allImages.length, "images | thumbnail?", !!thumbnailImg, "| avatar?", !!avatarImg);
 
     // 3. THAY THẾ THUMBNAIL
     if (thumbnailImg && mockupData.thumbnail) {
+      // Đánh dấu role để tìm lại ở các lần inject sau
+      thumbnailImg.setAttribute("data-feedflix-role", "thumbnail");
+
       if (!thumbnailImg.hasAttribute("data-feedflix-original-src")) {
         thumbnailImg.setAttribute("data-feedflix-original-src", thumbnailImg.src || "");
       }
@@ -225,6 +230,9 @@ const FeedFlixEngine = {
 
     // 6. THAY THẾ AVATAR — dùng ảnh đã phân loại ở bước 2
     if (avatarImg && mockupData.channelAvatar) {
+      // Đánh dấu role để tìm lại ở các lần inject sau
+      avatarImg.setAttribute("data-feedflix-role", "avatar");
+
       if (!avatarImg.hasAttribute("data-feedflix-original-src")) {
         avatarImg.setAttribute("data-feedflix-original-src", avatarImg.src || "");
       }
@@ -278,6 +286,7 @@ const FeedFlixEngine = {
     swappedImages.forEach(img => {
       img.src = img.getAttribute("data-feedflix-original-src");
       img.removeAttribute("data-feedflix-original-src");
+      img.removeAttribute("data-feedflix-role");
       if (img.hasAttribute("data-feedflix-original-srcset")) {
         img.srcset = img.getAttribute("data-feedflix-original-srcset");
         img.removeAttribute("data-feedflix-original-srcset");
