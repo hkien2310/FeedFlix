@@ -209,6 +209,66 @@ body {
   transform: scale(1.1);
 }
 
+/* Quick-Swap Carousel Navigation Overlays */
+.carousel-controls {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(15, 15, 21, 0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 30px;
+  padding: 4px 8px;
+  z-index: 10;
+  pointer-events: auto;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  transition: var(--transition-fast);
+}
+
+.carousel-controls:hover {
+  background: rgba(15, 15, 21, 0.95);
+  border-color: rgba(139, 92, 246, 0.3);
+}
+
+.btn-carousel-nav {
+  background: none;
+  border: none;
+  color: var(--text-main);
+  font-size: 10px;
+  cursor: pointer;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: var(--transition-fast);
+}
+
+.btn-carousel-nav:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--accent-purple-hover);
+}
+
+.btn-carousel-nav:active {
+  transform: scale(0.9);
+}
+
+.carousel-indicator {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-main);
+  user-select: none;
+  min-width: 38px;
+  text-align: center;
+  letter-spacing: 0.05em;
+}
+
 /* Inputs and Forms */
 .input-group {
   display: flex;

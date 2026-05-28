@@ -23,14 +23,19 @@
       <section class="panel-section upload-section">
         <h2 class="section-title" data-i18n="uploadLabel">Mockup Thumbnail</h2>
         <div id="upload-zone" class="upload-zone">
-          <input type="file" id="file-thumbnail" accept="image/png, image/jpeg, image/webp" hidden>
+          <input type="file" id="file-thumbnail" accept="image/png, image/jpeg, image/webp" multiple hidden>
           <div id="upload-prompt" class="upload-prompt">
             <span class="upload-icon">📤</span>
             <p data-i18n="uploadHint">Drag & drop image here or click to upload (PNG, JPG, WebP)</p>
           </div>
           <div id="upload-preview-container" class="upload-preview-container hidden">
             <img id="upload-preview" src="" alt="Thumbnail preview">
-            <button id="btn-delete-preview" class="btn-delete" title="Delete Image">❌</button>
+            <div id="carousel-controls" class="carousel-controls hidden">
+              <button id="btn-prev-thumb" class="btn-carousel-nav" type="button" title="Previous Thumbnail">◀</button>
+              <span id="carousel-indicator" class="carousel-indicator">1 / 1</span>
+              <button id="btn-next-thumb" class="btn-carousel-nav" type="button" title="Next Thumbnail">▶</button>
+            </div>
+            <button id="btn-delete-preview" class="btn-delete" type="button" title="Delete Image">❌</button>
           </div>
         </div>
       </section>

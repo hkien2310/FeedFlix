@@ -77,15 +77,21 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Khởi tạo Trạng thái ban đầu từ Storage và đồng bộ hóa ExtPay
   await initPanelState();
 
-  // --- LOGIC 1: UPLOAD THUMBNAIL (Drag & Drop + File selector) ---
+  // --- LOGIC 1: UPLOAD THUMBNAIL & QUICK-SWAP CAROUSEL ---
+  const elBtnPrevThumb = document.getElementById("btn-prev-thumb");
+  const elBtnNextThumb = document.getElementById("btn-next-thumb");
+  const elCarouselIndicator = document.getElementById("carousel-indicator");
+  const elCarouselControls = document.getElementById("carousel-controls");
+
   elUploadZone.addEventListener("click", (e) => {
-    if (e.target !== elBtnDeletePreview) {
+    // Chỉ kích hoạt click input nếu KHÔNG bấm trúng các nút điều hướng hoặc xóa preview
+    if (!e.target.closest("#btn-delete-preview") && !e.target.closest("#carousel-controls")) {
       elFileThumbnail.click();
     }
   });
 
   elFileThumbnail.addEventListener("change", (e) => {
-    handleFileSelect(e.target.files[0]);
+    handleFilesSelect(e.target.files);
   });
 
   elUploadZone.addEventListener("dragover", (e) => {
@@ -101,7 +107,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     e.preventDefault();
     elUploadZone.classList.remove("dragover");
     if (e.dataTransfer.files.length > 0) {
-      handleFileSelect(e.dataTransfer.files[0]);
+      handleFilesSelect(e.dataTransfer.files);
     }
   });
 
@@ -110,35 +116,134 @@ document.addEventListener("DOMContentLoaded", async () => {
     elPreviewImg.src = "";
     elPreviewContainer.classList.add("hidden");
     elUploadPrompt.classList.remove("hidden");
+    elCarouselControls.classList.add("hidden");
     elFileThumbnail.value = "";
     await FeedFlixStorage.remove("mockup_thumbnail", "session");
+    await FeedFlixStorage.remove("mockup_thumbnails", "session");
+    await FeedFlixStorage.remove("mockup_thumbnail_index", "session");
+    await FeedFlixStorage.remove("mockup_swapped_flag", "session");
   });
 
-  async function handleFileSelect(file) {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
+  elBtnPrevThumb.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    const images = await FeedFlixStorage.getSession("mockup_thumbnails", []);
+    let index = await FeedFlixStorage.getSession("mockup_thumbnail_index", 0);
+    if (images.length > 1) {
+      index = (index - 1 + images.length) % images.length;
+      updateCarouselUI(images, index);
+    }
+  });
+
+  elBtnNextThumb.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    const images = await FeedFlixStorage.getSession("mockup_thumbnails", []);
+    let index = await FeedFlixStorage.getSession("mockup_thumbnail_index", 0);
+    if (images.length > 1) {
+      index = (index + 1) % images.length;
+      updateCarouselUI(images, index);
+    }
+  });
+
+  async function handleFilesSelect(files) {
+    if (!files || files.length === 0) return;
+    
+    const imageFiles = Array.from(files).filter(file => file.type.startsWith("image/"));
+    if (imageFiles.length === 0) {
       showToast("Vui lòng chỉ tải lên file hình ảnh!", "error");
       return;
     }
-    if (file.size > 4 * 1024 * 1024) {
-      showToast("Hình ảnh không được vượt quá 4MB!", "error");
+
+    for (let file of imageFiles) {
+      if (file.size > 4 * 1024 * 1024) {
+        showToast(`Hình ảnh "${file.name}" vượt quá 4MB!`, "error");
+        return;
+      }
+    }
+
+    showToast(`Đang xử lý ${imageFiles.length} hình ảnh nháp...`, "info");
+
+    try {
+      // Nén tất cả các ảnh song song
+      const base64Promises = imageFiles.map(file => {
+        return new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = async (event) => {
+            const base64Data = event.target.result;
+            const optimized = await compressImage(base64Data, 1280, 720, 0.85);
+            resolve(optimized);
+          };
+          reader.readAsDataURL(file);
+        });
+      });
+
+      const base64Images = await Promise.all(base64Promises);
+
+      await FeedFlixStorage.setSession("mockup_thumbnails", base64Images);
+      await FeedFlixStorage.setSession("mockup_thumbnail_index", 0);
+      
+      updateCarouselUI(base64Images, 0);
+      showToast(`Đã tải thành công ${base64Images.length} ảnh! Bấm các mũi tên để duyệt nhanh.`, "success");
+    } catch (err) {
+      console.error(err);
+      showToast("Đã xảy ra lỗi trong quá trình xử lý ảnh!", "error");
+    }
+  }
+
+  function updateCarouselUI(images, index) {
+    if (!images || images.length === 0) {
+      elPreviewImg.src = "";
+      elPreviewContainer.classList.add("hidden");
+      elUploadPrompt.classList.remove("hidden");
+      elCarouselControls.classList.add("hidden");
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      const base64Data = event.target.result;
-      
-      // Nén ảnh bằng Canvas ở client trước khi lưu trữ
-      const optimizedBase64 = await compressImage(base64Data, 1280, 720, 0.85);
+    const activeImg = images[index];
+    elPreviewImg.src = activeImg;
+    elPreviewContainer.classList.remove("hidden");
+    elUploadPrompt.classList.add("hidden");
 
-      elPreviewImg.src = optimizedBase64;
-      elPreviewContainer.classList.remove("hidden");
-      elUploadPrompt.classList.add("hidden");
-      
-      await FeedFlixStorage.setSession("mockup_thumbnail", optimizedBase64);
-    };
-    reader.readAsDataURL(file);
+    // Lưu ảnh hiện tại làm mockup chính hoạt động
+    FeedFlixStorage.setSession("mockup_thumbnail", activeImg);
+    FeedFlixStorage.setSession("mockup_thumbnail_index", index);
+
+    if (images.length > 1) {
+      elCarouselControls.classList.remove("hidden");
+      elCarouselIndicator.textContent = `${index + 1} / ${images.length}`;
+    } else {
+      elCarouselControls.classList.add("hidden");
+    }
+
+    // Tự động đồng bộ hóa sang YouTube Feed TRỰC TIẾP nếu video đã được can thiệp
+    triggerAutoSwapIfInjected(activeImg);
+  }
+
+  async function triggerAutoSwapIfInjected(newThumbnail) {
+    const targetIndex = await FeedFlixStorage.getSession("mockup_target_index", 0);
+    const swapped = await FeedFlixStorage.getSession("mockup_swapped_flag", false);
+    
+    if (swapped && targetIndex !== null) {
+      const title = await FeedFlixStorage.getSession("mockup_title", "");
+      const channelName = await FeedFlixStorage.getSession("mockup_channel_name", "");
+      const channelAvatar = await FeedFlixStorage.getSession("mockup_channel_avatar");
+      const description = await FeedFlixStorage.getSession("mockup_description", "");
+
+      try {
+        await chrome.runtime.sendMessage({
+          action: "SWAP_THUMBNAIL",
+          payload: {
+            thumbnail: newThumbnail,
+            title,
+            channelName,
+            channelAvatar,
+            description,
+            targetIndex
+          }
+        });
+      } catch (err) {
+        console.warn("FeedFlix: Quick-swap real-time update failed:", err);
+      }
+    }
   }
 
   // --- LOGIC 2: EDIT METADATA & CHAR COUNTER ---
@@ -234,6 +339,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
 
       if (response && response.status === "success") {
+        await FeedFlixStorage.setSession("mockup_swapped_flag", true);
         showToast(getTranslation("swapSuccess", "Mockup injected successfully!"), "success");
       } else {
         handleRelayError(response ? response.message : "Unknown error");
@@ -249,6 +355,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       const response = await chrome.runtime.sendMessage({ action: "RESET_FEED" });
       if (response && response.status === "success") {
+        await FeedFlixStorage.setSession("mockup_swapped_flag", false);
         showToast(getTranslation("resetSuccess", "YouTube feed restored!"), "success");
         await FeedFlixStorage.setSession("mockup_target_index", 0);
         
@@ -476,11 +583,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   // --- CÁC HÀM TRỢ GIÚP (HELPERS) ---
 
   async function initPanelState() {
+    const thumbnails = await FeedFlixStorage.getSession("mockup_thumbnails", []);
+    const thumbnailIndex = await FeedFlixStorage.getSession("mockup_thumbnail_index", 0);
     const thumbnail = await FeedFlixStorage.getSession("mockup_thumbnail");
-    if (thumbnail) {
-      elPreviewImg.src = thumbnail;
-      elPreviewContainer.classList.remove("hidden");
-      elUploadPrompt.classList.add("hidden");
+
+    if (thumbnails.length > 0) {
+      updateCarouselUI(thumbnails, thumbnailIndex);
+    } else if (thumbnail) {
+      updateCarouselUI([thumbnail], 0);
     }
 
     const title = await FeedFlixStorage.getSession("mockup_title", "");
