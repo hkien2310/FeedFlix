@@ -24,19 +24,19 @@
 - **Definition of Done:** Mọi tài liệu thiết kế được tạo lập hoàn chỉnh; Workspace được cấu trúc chuẩn hóa theo template; files cấu hình `AGENTS.md` và `.ai-context.md` được đồng bộ.
 - **Details:** [docs/phases/phase-0.md](file:///Users/hoangkien/Youtube/auto-yt/extensions/docs/phases/phase-0.md) (Xem chi tiết bên dưới).
 
-### Phase 1 — MVP Core (Mục tiêu: Load Unpacked test được) ⬜
+### Phase 1 — MVP Core (Mục tiêu: Load Unpacked test được) 🔄
 - **Scope:** Xây dựng khung Extension Manifest V3, cấu trúc Side Panel điều khiển, viết nhân Swap Engine cô lập bằng Shadow DOM, tích hợp MutationObserver để duy trì swap khi scroll vô hạn.
 - **Layers:** 4 Layers (Layer 0: Foundation, Layer 1: UI, Layer 2: Content Swap, Layer 3: Integration Testing).
 - **Definition of Done:** Extension chạy ổn định khi load unpack; thực hiện swap được thumbnail/title của video đầu tiên và video bất kỳ khi chọn thủ công; khôi phục (Reset) hoạt động hoàn hảo; không crash khi scroll vô hạn.
 - **Details:** [docs/phases/phase-1.md](file:///Users/hoangkien/Youtube/auto-yt/extensions/docs/phases/phase-1.md)
 
-### Phase 2 — Pro Features & Polish ⬜
+### Phase 2 — Pro Features & Polish ✅
 - **Scope:** Bổ sung các bộ lọc thẩm mỹ (Squint Test Blur, Grayscale, Mobile Simulator), xây dựng trình quản lý Preset (lưu các phương án draft cục bộ), đánh bóng UI với các hiệu ứng micro-animations, drag-and-drop và toast notifications.
 - **Layers:** 3 Layers (Layer 0: Pro Filters, Layer 1: Presets & Multi-card, Layer 2: UI Polish).
 - **Definition of Done:** Các filter CSS hoạt động mượt mà; lưu trữ preset base64 không bị lag; UI đẹp đẽ bắt mắt, trải nghiệm người dùng cực kỳ premium.
 - **Details:** [docs/phases/phase-2.md](file:///Users/hoangkien/Youtube/auto-yt/extensions/docs/phases/phase-2.md)
 
-### Phase 3 — Monetization & Publish ⬜
+### Phase 3 — Monetization & Publish ✅
 - **Scope:** Tích hợp ExtPay SDK, phân quyền Free/Pro cho các tính năng, đóng gói extension dạng ZIP, chuẩn bị các tài nguyên listing cho Chrome Web Store, submit kiểm duyệt.
 - **Layers:** 2 Layers (Layer 0: Payment & Gate, Layer 1: CWS Submit).
 - **Definition of Done:** Hệ thống ExtPay nhận diện thanh toán chính xác và khóa/mở tính năng Pro tương ứng; extension được build ZIP loại bỏ file rác và submit thành công lên CWS.
