@@ -17,12 +17,7 @@
   "channelPlaceholder": {
     "message": "Tên kênh của bạn (ví dụ: MrBeast)..."
   },
-  "viewsPlaceholder": {
-    "message": "Số lượt xem (ví dụ: 250K views hoặc 250N lượt xem)..."
-  },
-  "timePlaceholder": {
-    "message": "Thời gian đăng (ví dụ: 5 hours ago hoặc 5 giờ trước)..."
-  },
+
   "descriptionPlaceholder": {
     "message": "Mô tả video (hiển thị trên trang tìm kiếm)..."
   },

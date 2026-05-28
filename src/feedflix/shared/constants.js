@@ -15,8 +15,7 @@ const YOUTUBE_SELECTORS = {
     thumbnailContainer: "ytd-thumbnail, #thumbnail, yt-thumbnail-view-model, a.ytLockupViewModelContentImage",
     thumbnailImg: "img#img, img.yt-core-image, img",
     channelName: "ytd-channel-name #text, #channel-name #text, yt-formatted-string#text",
-    channelAvatar: "#avatar-link img, yt-img-shadow #img, yt-image img, img",
-    metadataLine: "#metadata-line span, .ytd-video-meta-block span"
+    channelAvatar: "#avatar-link img, yt-img-shadow #img, yt-image img, img"
   },
   // Trang kết quả tìm kiếm
   search: {
@@ -25,8 +24,7 @@ const YOUTUBE_SELECTORS = {
     thumbnailContainer: "ytd-thumbnail, #thumbnail, yt-thumbnail-view-model, a.ytLockupViewModelContentImage",
     thumbnailImg: "img#img, img.yt-core-image, img",
     channelName: "ytd-channel-name #text, #channel-name #text, yt-formatted-string#text",
-    channelAvatar: "#avatar-link img, yt-img-shadow #img, yt-image img, img",
-    metadataLine: "#metadata-line span"
+    channelAvatar: "#avatar-link img, yt-img-shadow #img, yt-image img, img"
   },
   // Cột đề xuất bên phải (khi đang xem video)
   sidebar: {
@@ -35,8 +33,7 @@ const YOUTUBE_SELECTORS = {
     thumbnailContainer: "ytd-thumbnail, #thumbnail, yt-thumbnail-view-model, a.ytLockupViewModelContentImage",
     thumbnailImg: "img#img, img.yt-core-image, img",
     channelName: "ytd-channel-name #text, #channel-name #text, yt-formatted-string#text",
-    channelAvatar: "yt-img-shadow #img, yt-image img, img",
-    metadataLine: "#metadata-line span"
+    channelAvatar: "yt-img-shadow #img, yt-image img, img"
   },
   // Bộ fallback thông minh nếu YouTube thay đổi cấu trúc hoàn toàn
   fallback: {

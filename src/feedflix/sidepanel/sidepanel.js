@@ -46,8 +46,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   const elAvatarPreviewContainer = document.getElementById("avatar-preview-container");
   const elAvatarPreview = document.getElementById("avatar-preview");
 
-  const elInputViews = document.getElementById("input-views");
-  const elInputTime = document.getElementById("input-time");
   const elInputDescription = document.getElementById("input-description");
 
   const elBtnSelectTarget = document.getElementById("btn-select-target");
@@ -154,14 +152,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     await FeedFlixStorage.setSession("mockup_channel_name", elInputChannelName.value);
   });
 
-  elInputViews.addEventListener("input", async () => {
-    await FeedFlixStorage.setSession("mockup_views", elInputViews.value);
-  });
-
-  elInputTime.addEventListener("input", async () => {
-    await FeedFlixStorage.setSession("mockup_time", elInputTime.value);
-  });
-
   elInputDescription.addEventListener("input", async () => {
     await FeedFlixStorage.setSession("mockup_description", elInputDescription.value);
   });
@@ -220,8 +210,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const title = await FeedFlixStorage.getSession("mockup_title", "");
     const channelName = await FeedFlixStorage.getSession("mockup_channel_name", "");
     const channelAvatar = await FeedFlixStorage.getSession("mockup_channel_avatar");
-    const views = await FeedFlixStorage.getSession("mockup_views", "");
-    const uploadTime = await FeedFlixStorage.getSession("mockup_time", "");
     const description = await FeedFlixStorage.getSession("mockup_description", "");
     const targetIndex = await FeedFlixStorage.getSession("mockup_target_index", 0);
 
@@ -240,8 +228,6 @@ document.addEventListener("DOMContentLoaded", async () => {
           title,
           channelName,
           channelAvatar,
-          views,
-          uploadTime,
           description,
           targetIndex
         }
@@ -282,16 +268,40 @@ document.addEventListener("DOMContentLoaded", async () => {
   // --- LOGIC 6: TOAST NOTIFICATION UTILITY ---
   function showToast(message, type = "info") {
     const elContainer = document.getElementById("toast-container");
+    if (!elContainer) return;
+
+    // Giới hạn tối đa 3 toast đang hoạt động (gỡ cái cũ nhất)
+    const activeToasts = elContainer.querySelectorAll(".toast");
+    if (activeToasts.length >= 3) {
+      const oldestToast = activeToasts[0];
+      oldestToast.style.animation = "toast-fade-out 0.2s forwards";
+      setTimeout(() => oldestToast.remove(), 200);
+    }
+
     const elToast = document.createElement("div");
     elToast.className = `toast ${type}`;
     
+    let iconSvg = "";
+    if (type === "success") {
+      iconSvg = `<svg class="toast-svg" viewBox="0 0 24 24" fill="none" stroke="var(--accent-neon-green)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`;
+    } else if (type === "error") {
+      iconSvg = `<svg class="toast-svg" viewBox="0 0 24 24" fill="none" stroke="var(--text-danger)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>`;
+    } else {
+      iconSvg = `<svg class="toast-svg" viewBox="0 0 24 24" fill="none" stroke="var(--accent-purple)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`;
+    }
+
     elToast.innerHTML = `
-      <span>${message}</span>
+      <div class="toast-content-wrapper">
+        <span class="toast-icon-container">${iconSvg}</span>
+        <span class="toast-message">${message}</span>
+      </div>
       <button class="toast-close">✕</button>
+      <div class="toast-progress"></div>
     `;
 
     elToast.querySelector(".toast-close").addEventListener("click", () => {
-      elToast.remove();
+      elToast.style.animation = "toast-fade-out 0.2s forwards";
+      setTimeout(() => elToast.remove(), 200);
     });
 
     elContainer.appendChild(elToast);
@@ -485,8 +495,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       elAvatarPreviewContainer.classList.remove("hidden");
     }
 
-    elInputViews.value = await FeedFlixStorage.getSession("mockup_views", "");
-    elInputTime.value = await FeedFlixStorage.getSession("mockup_time", "");
     elInputDescription.value = await FeedFlixStorage.getSession("mockup_description", "");
 
     // Đọc Pro Status offline cache trước
@@ -574,14 +582,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         elInputTitle.value = preset.title;
         elCharCounter.textContent = `${preset.title.length}/100`;
         elInputChannelName.value = preset.channelName;
-        elInputViews.value = preset.views;
-        elInputTime.value = preset.uploadTime;
         elInputDescription.value = preset.description || "";
 
         await FeedFlixStorage.setSession("mockup_title", preset.title);
         await FeedFlixStorage.setSession("mockup_channel_name", preset.channelName);
-        await FeedFlixStorage.setSession("mockup_views", preset.views);
-        await FeedFlixStorage.setSession("mockup_time", preset.uploadTime);
         await FeedFlixStorage.setSession("mockup_description", preset.description || "");
 
         if (preset.thumbnail) {
@@ -615,8 +619,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 title: preset.title,
                 channelName: preset.channelName,
                 channelAvatar: preset.channelAvatar,
-                views: preset.views,
-                uploadTime: preset.uploadTime,
+                description: preset.description,
                 targetIndex
               }
             });
@@ -661,8 +664,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const title = await FeedFlixStorage.getSession("mockup_title", "");
     const channelName = await FeedFlixStorage.getSession("mockup_channel_name", "");
     const channelAvatar = await FeedFlixStorage.getSession("mockup_channel_avatar");
-    const views = await FeedFlixStorage.getSession("mockup_views", "");
-    const uploadTime = await FeedFlixStorage.getSession("mockup_time", "");
     const description = await FeedFlixStorage.getSession("mockup_description", "");
 
     const newPreset = {
@@ -672,8 +673,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       thumbnail,
       channelName,
       channelAvatar,
-      views,
-      uploadTime,
       description,
       createdAt: Date.now()
     };

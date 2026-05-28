@@ -234,23 +234,7 @@ const FeedFlixEngine = {
       avatarImg.src = mockupData.channelAvatar;
       avatarImg.removeAttribute("srcset");
     }
-
-    // 7. THAY THẾ VIEWS & UPLOAD TIME
-    const spans = cardElement.querySelectorAll(sel.metadataLine);
-    if (spans.length >= 1 && mockupData.views) {
-      if (!spans[0].hasAttribute("data-feedflix-original-text")) {
-        spans[0].setAttribute("data-feedflix-original-text", spans[0].textContent || "");
-      }
-      spans[0].textContent = mockupData.views;
-    }
-    if (spans.length >= 2 && mockupData.uploadTime) {
-      if (!spans[1].hasAttribute("data-feedflix-original-text")) {
-        spans[1].setAttribute("data-feedflix-original-text", spans[1].textContent || "");
-      }
-      spans[1].textContent = mockupData.uploadTime;
-    }
-
-    // 8. THAY THẾ DESCRIPTION (trang search có description snippet)
+    // 7. THAY THẾ DESCRIPTION (trang search có description snippet)
     if (mockupData.description) {
       // Trên trang search, description nằm trong #description-text hoặc yt-formatted-string dưới metadata
       const descEl = cardElement.querySelector("#description-text yt-formatted-string") ||

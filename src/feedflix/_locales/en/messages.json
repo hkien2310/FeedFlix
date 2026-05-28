@@ -17,12 +17,7 @@
   "channelPlaceholder": {
     "message": "Channel name (e.g. MrBeast)..."
   },
-  "viewsPlaceholder": {
-    "message": "Views (e.g. 250K views)..."
-  },
-  "timePlaceholder": {
-    "message": "Upload time (e.g. 5 hours ago)..."
-  },
+
   "descriptionPlaceholder": {
     "message": "Description (for search page)..."
   },
