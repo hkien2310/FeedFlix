@@ -1,6 +1,7 @@
 /**
  * FeedFlix — content/swap-engine.js
- * Nhân cốt lõi can thiệp DOM: Shadow DOM overlay builder, MutationObserver, click-to-select.
+ * Nhân can thiệp DOM tối ưu: Shadow DOM overlay builder, MutationObserver, click-to-select.
+ * Giải quyết triệt để lỗi Polymer bằng cách inject sâu dưới cấp #dismissible.
  */
 
 const FeedFlixEngine = {
@@ -38,7 +39,6 @@ const FeedFlixEngine = {
     }
     
     return Array.from(cards).filter(card => {
-      // Bỏ qua các card phụ hoặc card trống/quảng cáo nếu có thể
       return card.offsetHeight > 50 && card.offsetWidth > 50;
     });
   },
@@ -52,7 +52,7 @@ const FeedFlixEngine = {
     
     if (!thumb && window.YOUTUBE_SELECTORS.fallback) {
       thumb = card.querySelector(window.YOUTUBE_SELECTORS.fallback.thumbnailImg);
-      if (thumb) thumb = thumb.closest("a"); // tìm thẻ a bọc ngoài
+      if (thumb) thumb = thumb.closest("a");
     }
     
     return thumb;
@@ -64,14 +64,16 @@ const FeedFlixEngine = {
   injectShadowOverlay(cardElement, mockupData, targetIndex) {
     if (!cardElement) return false;
 
-    // 1. Dọn dẹp mockup cũ trên card này nếu có sẵn
-    this.removeMockupFromCard(cardElement);
+    // TÌM CONTAINER HIỂN THỊ CẬP DƯỚI (#dismissible hoặc ytd-rich-grid-media)
+    // Việc này giúp giữ nguyên khung xương Web Component ngoài của YouTube, tránh lỗi sập Polymer.
+    const displayContainer = cardElement.querySelector("ytd-rich-grid-media, #dismissible, ytd-video-renderer > div, ytd-compact-video-renderer > div") || cardElement;
+
+    // 1. Dọn dẹp mockup cũ trên container này nếu có sẵn
+    this.removeMockupFromContainer(displayContainer);
 
     // 2. Tạo Shadow Host
     const host = document.createElement("div");
     host.className = "feedflix-mockup-host";
-    
-    // Lưu thông tin định danh để re-inject
     host.setAttribute("data-target-index", targetIndex);
 
     // 3. Mở Shadow Root
@@ -190,7 +192,6 @@ const FeedFlixEngine = {
       }
     `;
 
-    // 6. Dịch badge bằng i18n
     const badgeText = chrome.i18n.getMessage("sandboxBadge") || "FeedFlix Sandbox";
 
     // 7. Dựng cấu trúc HTML Mockup
@@ -216,16 +217,17 @@ const FeedFlixEngine = {
       </div>
     `;
 
-    // 8. Ẩn toàn bộ phần tử gốc của YouTube trên card này
-    Array.from(cardElement.children).forEach(child => {
+    // 8. Ẩn toàn bộ phần tử hiển thị gốc của YouTube TRÊN DISPLAY CONTAINER NÀY
+    // (Bảo toàn nguyên vẹn các thành phần bao bọc cao hơn)
+    Array.from(displayContainer.children).forEach(child => {
       if (child !== host) {
         child.setAttribute("data-feedflix-original-display", child.style.display || "block");
         child.style.setProperty("display", "none", "important");
       }
     });
 
-    // 9. Append Shadow Host vào video card
-    cardElement.appendChild(host);
+    // 9. Append Shadow Host vào displayContainer
+    displayContainer.appendChild(host);
 
     // Lưu lại trạng thái hoạt động để MutationObserver dùng
     this.activeMockup = {
@@ -249,10 +251,10 @@ const FeedFlixEngine = {
 
     const hosts = document.querySelectorAll(".feedflix-mockup-host");
     hosts.forEach(host => {
-      const card = host.parentNode;
-      if (card) {
+      const container = host.parentNode;
+      if (container) {
         // Hiện lại toàn bộ phần tử gốc
-        Array.from(card.children).forEach(child => {
+        Array.from(container.children).forEach(child => {
           if (child !== host) {
             const originalDisplay = child.getAttribute("data-feedflix-original-display");
             if (originalDisplay && originalDisplay !== "none") {
@@ -272,10 +274,10 @@ const FeedFlixEngine = {
   },
 
   /**
-   * Gỡ bỏ Shadow Host trên một card cụ thể
+   * Gỡ bỏ Shadow Host trên một container cụ thể
    */
-  removeMockupFromCard(cardElement) {
-    const existingHost = cardElement.querySelector(".feedflix-mockup-host");
+  removeMockupFromContainer(containerElement) {
+    const existingHost = containerElement.querySelector(".feedflix-mockup-host");
     if (existingHost) {
       existingHost.remove();
     }
@@ -294,7 +296,6 @@ const FeedFlixEngine = {
     const config = { childList: true, subtree: true };
     
     this.observer = new MutationObserver((mutationsList) => {
-      // Debounce hoặc batch kiểm tra để tránh làm chậm main thread khi scroll nhanh
       if (!this.activeMockup) return;
 
       const { targetIndex, mockupData } = this.activeMockup;
@@ -302,12 +303,11 @@ const FeedFlixEngine = {
       const targetCard = cards[targetIndex];
 
       if (targetCard) {
-        // Kiểm tra xem card đích có bị sập Shadow Host (do YouTube re-render) không
-        const host = targetCard.querySelector(".feedflix-mockup-host");
+        const displayContainer = targetCard.querySelector("ytd-rich-grid-media, #dismissible, ytd-video-renderer > div, ytd-compact-video-renderer > div") || targetCard;
+        const host = displayContainer.querySelector(".feedflix-mockup-host");
+        
         if (!host) {
           console.log(`FeedFlix Observer: Re-injecting mockup at index #${targetIndex}...`);
-          
-          // Yield to browser main thread trước khi re-inject để tránh rách màn hình (frame drop)
           requestAnimationFrame(() => {
             this.injectShadowOverlay(targetCard, mockupData, targetIndex);
           });
@@ -396,7 +396,6 @@ const FeedFlixEngine = {
   },
 
   onSelectClick(e) {
-    // Ngăn chặn sự kiện click mặc định (như đi tới Watch page)
     e.preventDefault();
     e.stopPropagation();
 
@@ -408,7 +407,6 @@ const FeedFlixEngine = {
       const targetIndex = cards.indexOf(card);
 
       if (targetIndex !== -1) {
-        // Smart Fill Extraction: Đọc thông tin gốc của video bị chọn để fill vào Side Panel
         const sel = this.getSelectors();
         const titleEl = card.querySelector(sel.title) || card.querySelector(window.YOUTUBE_SELECTORS.fallback.title);
         const channelEl = card.querySelector(sel.channelName) || card.querySelector(window.YOUTUBE_SELECTORS.fallback.channelName);
@@ -416,7 +414,6 @@ const FeedFlixEngine = {
         const originalTitle = titleEl ? titleEl.textContent.trim() : "";
         const originalChannel = channelEl ? channelEl.textContent.trim() : "";
 
-        // Gửi tin nhắn TARGET_SELECTED ngược lên Side Panel
         chrome.runtime.sendMessage({
           action: "TARGET_SELECTED",
           payload: {
@@ -441,5 +438,4 @@ const FeedFlixEngine = {
   }
 };
 
-// Gán đối tượng Engine vào window của tab YouTube
 window.FeedFlixEngine = FeedFlixEngine;
