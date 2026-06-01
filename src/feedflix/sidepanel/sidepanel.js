@@ -72,7 +72,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const elProSection = document.querySelector(".pro-section");
 
 
-  let proUnlocked = true; // MỞ KHÓA TẠM THỜI ĐỂ QUAY VIDEO DEMO (Nhớ đổi lại thành false khi đóng gói chính thức!)
+  let proUnlocked = false; // Mặc định là false cho Free Tier
 
   // Khởi tạo Trạng thái ban đầu từ Storage và đồng bộ hóa License
   await initPanelState();
@@ -895,15 +895,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     elFilterGrayscale.checked = await FeedFlixStorage.getLocal("filter_grayscale", false);
     elFilterMobile.checked = await FeedFlixStorage.getLocal("filter_mobile", false);
 
-    updateProFeaturesUI();
-
     // Sync Pro Status trực tuyến thông qua License Manager
     if (typeof FeedFlixLicense !== "undefined") {
       await syncLicenseStatus();
     }
-    
-    proUnlocked = true; // QUAY VIDEO DEMO: GHI ĐÈ BẮT BUỘC PRO
-    updateProFeaturesUI();
 
     await renderPresets();
   }
