@@ -3,6 +3,9 @@
  * Service Worker: Điều phối Side Panel behavior, quản lý kích hoạt per-tab và trung chuyển tin nhắn.
  */
 
+// Import Storage and License modules for verification and persistence
+importScripts("shared/storage.js", "shared/license.js");
+
 // Cấu hình Side Panel chỉ kích hoạt trên các tab youtube.com
 async function updateSidePanelState(tabId, url) {
   if (!url) return;
@@ -56,6 +59,23 @@ chrome.runtime.onInstalled.addListener(async () => {
       console.error("FeedFlix: Error setting panel behavior:", error);
     }
   }
+
+  // Khởi tạo alarm kiểm tra giấy phép định kỳ mỗi 24 giờ
+  try {
+    await chrome.alarms.create("feedflix-license-check", { periodInMinutes: 1440 });
+    console.log("FeedFlix: Periodic license check alarm scheduled.");
+  } catch (error) {
+    console.error("FeedFlix: Failed to schedule license check alarm:", error);
+  }
+});
+
+// Lắng nghe alarm để thực hiện kiểm tra giấy phép trong nền
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name === "feedflix-license-check") {
+    if (typeof FeedFlixLicense !== "undefined") {
+      await FeedFlixLicense.performSilentCheck();
+    }
+  }
 });
 
 // Lắng nghe Port để phát hiện khi Side Panel đóng và reset feed của tab tương ứng
@@ -100,8 +120,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ status: "ignored", message: "Action not handled in background" });
       }
     } catch (error) {
-      console.error("FeedFlix SW Relay Error:", error);
-      sendResponse({ status: "error", message: error.message });
+      const errorStr = String(error.message || error);
+      if (errorStr.includes("Could not establish connection") || errorStr.includes("Receiving end does not exist")) {
+        console.warn("FeedFlix: Content script not loaded or tab connection lost:", errorStr);
+      } else {
+        console.error("FeedFlix SW Relay Error:", error);
+      }
+      sendResponse({ status: "error", message: errorStr });
     }
   })();
   return true;

@@ -11,7 +11,8 @@
     <!-- Header -->
     <header class="panel-header">
       <div class="logo-container">
-        <h1 class="logo-text">FeedFlix <span class="version-badge">v0.1.0</span></h1>
+        <img src="../icons/icon-48.png" alt="FeedFlix Logo" class="header-logo">
+        <h1 class="logo-text">FeedFlix <span class="version-badge">v1.0.0</span></h1>
       </div>
       <div class="lang-switch-container">
         <button id="btn-lang" class="btn-icon" title="Switch Language">🌐</button>
@@ -65,7 +66,7 @@
 
         <!-- Description (trang search có mô tả video) -->
         <div class="input-group">
-          <textarea id="input-description" rows="2" maxlength="200" data-i18n-placeholder="descriptionPlaceholder"></textarea>
+          <textarea id="input-description" rows="4" maxlength="1000" data-i18n-placeholder="descriptionPlaceholder"></textarea>
         </div>
       </section>
 
@@ -114,6 +115,8 @@
             </label>
           </div>
         </div>
+        <!-- Actions (Upgrade / Restore purchase) container -->
+        <div id="pro-actions-container" class="pro-actions-container"></div>
       </section>
 
       <!-- Section 5: Preset Manager -->
@@ -127,6 +130,14 @@
           <!-- Presets will be dynamically injected here -->
         </div>
       </section>
+
+      <!-- Section 6: Support & Feedback -->
+      <section class="panel-section support-section" style="border-top: 1px solid var(--border-color); padding-top: 16px; margin-top: 8px;">
+        <h2 class="section-title" data-i18n="supportTitle">Support & Feedback</h2>
+        <button id="btn-support-email" class="btn-action btn-secondary" style="width: 100%; border: 1px solid var(--border-color); background: rgba(255,255,255,0.02); display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12px; font-weight: 500;">
+          <span>📨</span> <span data-i18n="supportBtn">Contact Support</span>
+        </button>
+      </section>
     </main>
 
     <!-- Toast Notification Container -->
@@ -135,8 +146,9 @@
 
   <!-- Scripts -->
   <script src="../shared/storage.js"></script>
+  <script src="../shared/image-store.js"></script>
   <script src="../shared/i18n.js"></script>
-  <script src="../shared/extpay.js"></script>
+  <script src="../shared/license.js"></script>
   <script src="sidepanel.js"></script>
 </body>
 </html>

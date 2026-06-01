@@ -5,6 +5,13 @@
 
 console.log("FeedFlix: Content Script loaded on YouTube tab.");
 
+// Tự động khôi phục các bộ lọc thẩm mỹ Pro khi load lại trang YouTube
+chrome.storage.local.get(["filter_blur", "filter_grayscale", "filter_mobile"], (res) => {
+  if (res.filter_blur) document.body.classList.add("feedflix-blur-all");
+  if (res.filter_grayscale) document.body.classList.add("feedflix-grayscale-all");
+  if (res.filter_mobile) document.body.classList.add("feedflix-mobile-all");
+});
+
 // Lắng nghe tin nhắn từ Extension Background Service Worker
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {

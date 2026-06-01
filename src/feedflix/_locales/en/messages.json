@@ -83,5 +83,146 @@
   },
   "reloadPrompt": {
     "message": "FeedFlix needs to reload this YouTube page to connect with the Sandbox environment. Reload the page now?"
+  },
+  "errOnlyImages": {
+    "message": "Please upload image files only!"
+  },
+  "errUploadThumbnailFirst": {
+    "message": "Please upload a mockup thumbnail first!"
+  },
+  "errEnterPresetName": {
+    "message": "Please enter a name for the Preset!"
+  },
+  "errFreeLimitPresets": {
+    "message": "🔒 Free version is limited to 1 Preset. Please upgrade to Pro!"
+  },
+  "errExtPayOffline": {
+    "message": "ExtPay Server is temporarily disconnected. Please try again later!"
+  },
+  "errImageExceedsLimit": {
+    "message": "Image \"{{NAME}}\" exceeds 4MB!"
+  },
+  "errProcessingImages": {
+    "message": "Processing {{COUNT}} draft images..."
+  },
+  "errImagesUploaded": {
+    "message": "Successfully uploaded {{COUNT}} images! Click arrows to browse."
+  },
+  "errProcessError": {
+    "message": "An error occurred while processing images!"
+  },
+  "errProcessingAvatar": {
+    "message": "Processing avatar image..."
+  },
+  "errAvatarSuccess": {
+    "message": "Avatar uploaded successfully!"
+  },
+  "errAvatarError": {
+    "message": "Error processing avatar!"
+  },
+  "errProcessingMockup": {
+    "message": "Injecting mockup..."
+  },
+  "errTargetSelected": {
+    "message": "Video at position #{{INDEX}} selected! Ready to inject mockup."
+  },
+  "errOpeningPayment": {
+    "message": "Opening Stripe Checkout page..."
+  },
+  "errPreparingDownload": {
+    "message": "Preparing to download image for [{{NAME}}]..."
+  },
+  "errDownloadNoThumb": {
+    "message": "No thumbnail image found in this Preset!"
+  },
+  "errPresetDeleted": {
+    "message": "Deleted Preset [{{NAME}}]"
+  },
+  "errSavingPreset": {
+    "message": "Saving Preset..."
+  },
+  "errPresetNoOriginal": {
+    "message": "Original thumbnail image not found!"
+  },
+  "errPresetSavedSuccess": {
+    "message": "Preset [{{NAME}}] saved successfully!"
+  },
+  "errPresetSaveError": {
+    "message": "Error saving Preset!"
+  },
+  "errConfirmDeletePreset": {
+    "message": "Are you sure you want to delete Preset [{{NAME}}]?"
+  },
+  "titleApplyPreset": {
+    "message": "Apply Preset"
+  },
+  "titleDownloadPreset": {
+    "message": "Download original image"
+  },
+  "titleDeletePreset": {
+    "message": "Delete Preset"
+  },
+  "presetApplyBtnText": {
+    "message": "Apply"
+  },
+  "presetDownloadBtnText": {
+    "message": "Download"
+  },
+  "proLifetimeBadge": {
+    "message": "ONE-TIME PAYMENT"
+  },
+  "proUpgradeTitle": {
+    "message": "LIFETIME PRO ACCESS"
+  },
+  "proUpgradeSubtitle": {
+    "message": "One-time payment, lifetime access. Limit 7 devices."
+  },
+  "proFeature1": {
+    "message": "Upload Carousel to quick-swap & compare multiple thumbnails"
+  },
+  "proFeature2": {
+    "message": "Unlimited Presets & Direct 1-Click HD Download"
+  },
+  "proFeature3": {
+    "message": "Pro Aesthetic Filters (Blur, Grayscale, Mobile Sim)"
+  },
+  "proFeature4": {
+    "message": "Isolated Niche Grid & AI Vision CTR (Coming Soon)"
+  },
+  "upgradeBtnLifetime": {
+    "message": "Get Lifetime Pro Access"
+  },
+  "licenseHint": {
+    "message": "💡 License Key will be sent to your Email after purchase."
+  },
+  "errFreeLimitCarousel": {
+    "message": "🔒 Free version is limited to 1 image upload. Please upgrade to Pro to use Carousel quick-swap!"
+  },
+  "errConfirmDeactivate": {
+    "message": "Are you sure you want to deactivate the license on this device?"
+  },
+  "planMonthlyBadge": {
+    "message": "Monthly"
+  },
+  "planMonthlyDesc": {
+    "message": "Auto-renews, cancel anytime."
+  },
+  "planHotTag": {
+    "message": "BEST VALUE"
+  },
+  "planLifetimeBadge": {
+    "message": "Lifetime"
+  },
+  "planLifetimeDesc": {
+    "message": "One-time payment, own forever."
+  },
+  "upgradeBtnMonthly": {
+    "message": "Upgrade to Pro Monthly"
+  },
+  "supportTitle": {
+    "message": "Support & Feedback"
+  },
+  "supportBtn": {
+    "message": "Contact Support"
   }
 }

@@ -42,63 +42,231 @@ const FeedFlixEngine = {
    */
   forceTextUpdate(element, newText) {
     if (!element) return;
-    
-    // Lưu original text để khôi phục
-    if (!element.hasAttribute("data-feedflix-original-text")) {
-      element.setAttribute("data-feedflix-original-text", element.textContent || "");
-    }
-    
-    // 1. Cập nhật textContent/innerText của chính nó
-    element.textContent = newText;
-    element.innerText = newText;
-    
-    // 2. Cập nhật Polymer properties/attributes nếu có
-    if (element.hasAttribute("text")) {
-      if (!element.hasAttribute("data-feedflix-original-text-attr")) {
-        element.setAttribute("data-feedflix-original-text-attr", element.getAttribute("text") || "");
-      }
-      element.setAttribute("text", newText);
-    }
-    
-    // Cập nhật JS property 'text' (đặc thù Polymer yt-formatted-string)
-    try {
-      if ('text' in element) {
-        element.text = newText;
-      }
-    } catch(e) {}
-    
-    // 3. Đệ quy đi sâu vào mọi Shadow DOM bên dưới để ghi đè mọi phần tử con hiển thị văn bản!
-    const allInnerElements = this.flattenDOM(element);
-    allInnerElements.forEach(el => {
-      const tagName = el.tagName;
-      if (tagName === "SPAN" || tagName === "A" || tagName === "YT-FORMATTED-STRING" || tagName === "DIV") {
-        if (!el.hasAttribute("data-feedflix-original-text")) {
-          el.setAttribute("data-feedflix-original-text", el.textContent || "");
-        }
-        el.textContent = newText;
-        el.innerText = newText;
-        
-        if (el.hasAttribute("text")) {
-          if (!el.hasAttribute("data-feedflix-original-text-attr")) {
-            el.setAttribute("data-feedflix-original-text-attr", el.getAttribute("text") || "");
-          }
-          el.setAttribute("text", newText);
-        }
-        try {
-          if ('text' in el) {
-            el.text = newText;
-          }
-        } catch(e) {}
-      }
-    });
 
-    // 4. Đồng bộ hóa title attribute
+    // === Title attribute ===
     if (element.hasAttribute("title")) {
       if (!element.hasAttribute("data-feedflix-original-title-attr")) {
         element.setAttribute("data-feedflix-original-title-attr", element.getAttribute("title") || "");
       }
       element.setAttribute("title", newText);
     }
+
+    // === CASE 1: Multiple direct <span> children (description snippet) ===
+    const directSpans = Array.from(element.querySelectorAll(":scope > span"));
+    if (directSpans.length > 1) {
+      directSpans.forEach((span, idx) => {
+        if (!span.hasAttribute("data-feedflix-original-text")) {
+          span.setAttribute("data-feedflix-original-text", span.textContent || "");
+        }
+        if (idx === 0) {
+          span.textContent = newText;
+        } else {
+          if (!span.hasAttribute("data-feedflix-original-display")) {
+            span.setAttribute("data-feedflix-original-display", span.style.display || "");
+          }
+          span.style.display = "none";
+        }
+      });
+      return;
+    }
+
+    // === CASE 2: Contains an <a> child (channel name link) ===
+    const innerA = element.querySelector("a");
+    if (innerA && innerA.textContent.trim().length > 0) {
+      if (!innerA.hasAttribute("data-feedflix-original-text")) {
+        innerA.setAttribute("data-feedflix-original-text", innerA.textContent || "");
+      }
+      innerA.textContent = newText;
+      return;
+    }
+
+    // === CASE 3: Leaf element (title, etc.) — set directly ===
+    if (!element.hasAttribute("data-feedflix-original-text")) {
+      element.setAttribute("data-feedflix-original-text", element.textContent || "");
+    }
+    element.textContent = newText;
+  },
+
+  /**
+   * Tìm thẻ chứa Tiêu đề video (hoàn toàn class-free, sử dụng tag/ID/href semantic fallback và Shadow DOM traversal)
+   */
+  findTitleElement(card) {
+    if (!card) return null;
+    const sel = this.getSelectors();
+    const allElements = this.flattenDOM(card);
+    
+    // 1. Lục soát trong allElements (bao gồm cả các phần tử ẩn sâu trong Shadow DOM)
+    let titleEl = allElements.find(el => 
+      el.id === "video-title" || 
+      el.id === "video-title-link" ||
+      el.classList.contains("yt-lockup-metadata-view-model-title")
+    );
+    
+    // 2. Fallback dùng querySelector truyền thống trước
+    if (!titleEl) {
+      titleEl = card.querySelector(sel.title) || 
+                (window.YOUTUBE_SELECTORS.fallback && card.querySelector(window.YOUTUBE_SELECTORS.fallback.title));
+    }
+    
+    // 3. Fallback tìm thẻ A xem video
+    if (!titleEl) {
+      const allLinks = allElements.filter(el => el.tagName === "A");
+      titleEl = allLinks.find(a => 
+        a.href && (a.href.includes("watch?v=") || a.href.includes("/shorts/")) && 
+        a.textContent.trim().length > 5 && 
+        !a.querySelector("img")
+      );
+    }
+    
+    return titleEl;
+  },
+
+  /**
+   * Tìm thẻ chứa Tên kênh (hoàn toàn class-free, sử dụng tag/ID/href semantic fallback và Shadow DOM traversal)
+   */
+  findChannelElement(card) {
+    if (!card) return null;
+    const sel = this.getSelectors();
+    const allElements = this.flattenDOM(card);
+    
+    // Helper: check phần tử có HIỂN THỊ không (không nằm trong parent bị hidden)
+    const isVisibleInCard = (el) => {
+      let node = el.parentElement;
+      while (node && node !== card) {
+        if (node.hidden || node.hasAttribute("hidden")) return false;
+        node = node.parentElement;
+      }
+      return true;
+    };
+    
+    // 1. Tìm TẤT CẢ ytd-channel-name containers, chọn cái HIỂN THỊ
+    const channelContainers = allElements.filter(el => el.tagName === "YTD-CHANNEL-NAME");
+    const visibleContainer = channelContainers.find(el => isVisibleInCard(el)) || channelContainers[0];
+    
+    // 2. Khoan sâu vào container hiển thị để tìm phần tử lá chứa text
+    if (visibleContainer) {
+      const innerElements = this.flattenDOM(visibleContainer);
+      
+      // Ưu tiên: yt-formatted-string bên trong có text
+      const ytfEl = innerElements.find(el => 
+        el.tagName === "YT-FORMATTED-STRING" && 
+        el !== visibleContainer && 
+        el.textContent.trim().length > 0
+      );
+      if (ytfEl) return ytfEl;
+      
+      // Fallback: thẻ A bên trong có text (link tới channel)
+      const anchorEl = innerElements.find(el => 
+        el.tagName === "A" && 
+        el !== visibleContainer && 
+        el.textContent.trim().length > 0 &&
+        !el.querySelector("img")
+      );
+      if (anchorEl) return anchorEl;
+      
+      return visibleContainer;
+    }
+    
+    // 3. Fallback: tìm yt-formatted-string thuộc class ytd-channel-name (ưu tiên visible)
+    let channelEl = allElements.find(el => 
+      el.tagName === "YT-FORMATTED-STRING" && el.classList.contains("ytd-channel-name") && isVisibleInCard(el)
+    );
+    
+    // 4. Fallback dùng querySelector truyền thống
+    if (!channelEl) {
+      channelEl = card.querySelector(sel.channelName) || 
+                  (window.YOUTUBE_SELECTORS.fallback && card.querySelector(window.YOUTUBE_SELECTORS.fallback.channelName));
+    }
+    
+    // 5. Fallback tìm thẻ A trỏ tới profile kênh (ưu tiên visible)
+    if (!channelEl) {
+      const allLinks = allElements.filter(el => el.tagName === "A");
+      channelEl = allLinks.find(a => 
+        a.href && (a.href.includes("/@") || a.href.includes("/channel/") || a.href.includes("/user/") || a.href.includes("/c/")) &&
+        a.textContent.trim().length > 0 && isVisibleInCard(a)
+      );
+    }
+    
+    return channelEl;
+  },
+
+  /**
+   * Tìm thẻ chứa Mô tả video (hoàn toàn class-free, sử dụng tag/ID/href/length semantic fallback và Shadow DOM traversal)
+   */
+  findDescriptionElement(card, titleEl, channelEl) {
+    if (!card) return null;
+    const allElements = this.flattenDOM(card);
+    
+    // Helper: check phần tử có HIỂN THỊ không
+    const isVisibleInCard = (el) => {
+      let node = el;
+      while (node && node !== card) {
+        if (node.hidden || node.hasAttribute("hidden") || node.hasAttribute("is-empty")) return false;
+        node = node.parentElement;
+      }
+      return true;
+    };
+    
+    // 1. Trang search: tìm metadata-snippet-text HIỂN THỊ (description snippet thực tế)
+    const snippetEl = allElements.find(el => 
+      el.tagName === "YT-FORMATTED-STRING" &&
+      el.classList.contains("metadata-snippet-text") &&
+      isVisibleInCard(el)
+    );
+    if (snippetEl) return snippetEl;
+    
+    // 2. Tìm #description-text hoặc #metadata-snippet HIỂN THỊ (bỏ qua hidden/empty)
+    const descContainer = allElements.find(el => 
+      (el.id === "description-text" || el.id === "metadata-snippet") &&
+      isVisibleInCard(el)
+    );
+    
+    if (descContainer) {
+      const innerElements = this.flattenDOM(descContainer);
+      const ytfEl = innerElements.find(el => 
+        el.tagName === "YT-FORMATTED-STRING" && el !== descContainer
+      );
+      if (ytfEl) return ytfEl;
+      if (descContainer.tagName === "YT-FORMATTED-STRING") return descContainer;
+      return descContainer;
+    }
+    
+    // 3. Tìm metadata-snippet-container > yt-formatted-string
+    const snippetContainer = card.querySelector(".metadata-snippet-container");
+    if (snippetContainer) {
+      // Tìm yt-formatted-string HIỂN THỊ bên trong (bỏ qua cái trong <a hidden>)
+      const ytfs = Array.from(snippetContainer.querySelectorAll("yt-formatted-string"));
+      const visibleYtf = ytfs.find(el => isVisibleInCard(el));
+      if (visibleYtf) return visibleYtf;
+    }
+    
+    // 4. Fallback dùng querySelector truyền thống
+    let descEl = card.querySelector("#description-text:not([hidden]) yt-formatted-string") ||
+                 card.querySelector("#description-text:not([hidden])") ||
+                 card.querySelector("#metadata-snippet:not([hidden]) yt-formatted-string") ||
+                 card.querySelector("#metadata-snippet:not([hidden])");
+    if (descEl) {
+      if (descEl.tagName !== "YT-FORMATTED-STRING") {
+        const inner = descEl.querySelector("yt-formatted-string");
+        if (inner) return inner;
+      }
+      return descEl;
+    }
+                 
+    // 5. Fallback tìm theo đặc trưng văn bản HIỂN THỊ
+    descEl = allElements.find(el => {
+      const text = el.textContent.trim();
+      const tagName = el.tagName;
+      return (tagName === "YT-FORMATTED-STRING" || tagName === "SPAN" || tagName === "DIV") &&
+             text.length > 25 && 
+             el !== titleEl && 
+             !titleEl?.contains(el) && 
+             el !== channelEl && 
+             !channelEl?.contains(el) &&
+             isVisibleInCard(el);
+    });
+    
+    return descEl;
   },
 
   /**
@@ -293,39 +461,36 @@ const FeedFlixEngine = {
       }
     }
 
-    // 4. THAY THẾ TITLE — tìm theo selector, fallback theo pattern
-    const titleEl = cardElement.querySelector(sel.title) || 
-                    (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.title));
+    // 4. THAY THẾ TITLE
+    const titleEl = this.findTitleElement(cardElement);
     if (titleEl && mockupData.title) {
       this.forceTextUpdate(titleEl, mockupData.title);
       console.log(`[FeedFlix Debug] Title Swap SUCCESS: set title to "${mockupData.title}"`);
     }
 
     // 5. THAY THẾ CHANNEL NAME
-    const channelEl = cardElement.querySelector(sel.channelName) || 
-                      (window.YOUTUBE_SELECTORS.fallback && cardElement.querySelector(window.YOUTUBE_SELECTORS.fallback.channelName));
-    
-    console.log("[FeedFlix Debug] Channel Swap Lookup:", {
-      configuredSelector: sel.channelName,
-      fallbackSelector: window.YOUTUBE_SELECTORS.fallback ? window.YOUTUBE_SELECTORS.fallback.channelName : null,
-      foundElement: !!channelEl,
-      elementTagName: channelEl ? channelEl.tagName : null,
-      currentTextValue: channelEl ? channelEl.textContent.trim() : null
-    });
+    const channelEl = this.findChannelElement(cardElement);
+    if (mockupData.channelName) {
+      console.log("[FeedFlix Debug] Channel Swap Lookup:", {
+        foundElement: !!channelEl,
+        elementTagName: channelEl ? channelEl.tagName : null,
+        currentTextValue: channelEl ? channelEl.textContent.trim() : null
+      });
 
-    if (!channelEl) {
-      console.warn("[FeedFlix Debug] Could not find channel name element inside card. Listing light DOM anchors:");
-      const allAnchors = Array.from(cardElement.querySelectorAll("a")).map(a => ({
-        href: a.href,
-        text: a.textContent.trim(),
-        outerHTML: a.outerHTML.substring(0, 150)
-      }));
-      console.dir(allAnchors);
-    }
+      if (!channelEl) {
+        console.warn("[FeedFlix Debug] Could not find channel name element inside card. Listing light DOM anchors:");
+        const allAnchors = Array.from(cardElement.querySelectorAll("a")).map(a => ({
+          href: a.href,
+          text: a.textContent.trim(),
+          outerHTML: a.outerHTML.substring(0, 150)
+        }));
+        console.dir(allAnchors);
+      }
 
-    if (channelEl && mockupData.channelName) {
-      this.forceTextUpdate(channelEl, mockupData.channelName);
-      console.log(`[FeedFlix Debug] Channel Swap SUCCESS: set channelName to "${mockupData.channelName}"`);
+      if (channelEl) {
+        this.forceTextUpdate(channelEl, mockupData.channelName);
+        console.log(`[FeedFlix Debug] Channel Swap SUCCESS: set channelName to "${mockupData.channelName}"`);
+      }
     }
 
     // 6. THAY THẾ AVATAR — dùng ảnh đã phân loại ở bước 2
@@ -342,16 +507,9 @@ const FeedFlixEngine = {
       avatarImg.src = mockupData.channelAvatar;
       avatarImg.removeAttribute("srcset");
     }
-    // 7. THAY THẾ DESCRIPTION (trang search có description snippet)
-    if (mockupData.description) {
-      // Tìm mô tả qua danh sách selectors rộng
-      const descEl = cardElement.querySelector("#description-text yt-formatted-string") ||
-                     cardElement.querySelector("#description-text") ||
-                     cardElement.querySelector(".metadata-snippet-text") ||
-                     cardElement.querySelector("#metadata-snippet") ||
-                     cardElement.querySelector(".ytd-video-renderer[id='description-text']") ||
-                     cardElement.querySelector("[class*='snippet-text']") ||
-                     cardElement.querySelector("[class*='snippet']");
+    // 7. THAY THẾ DESCRIPTION (trang search mới có description snippet)
+    if (mockupData.description && window.location.href.includes("/results")) {
+      const descEl = this.findDescriptionElement(cardElement, titleEl, channelEl);
 
       console.log("[FeedFlix Debug] Description Swap Lookup:", {
         foundElement: !!descEl,
@@ -374,6 +532,12 @@ const FeedFlixEngine = {
 
       if (descEl) {
         this.forceTextUpdate(descEl, mockupData.description);
+        // CSS line-clamp: truncate tự nhiên với "..." giống YouTube
+        descEl.style.display = "-webkit-box";
+        descEl.style.webkitLineClamp = "1";
+        descEl.style.webkitBoxOrient = "vertical";
+        descEl.style.overflow = "hidden";
+        descEl.style.maxHeight = "";
         console.log(`[FeedFlix Debug] Description Swap SUCCESS: set description to "${mockupData.description}"`);
       }
     }
@@ -402,6 +566,14 @@ const FeedFlixEngine = {
     this.activeMockup = null;
     this.selectedTargetIndex = null;
 
+    // Disconnect tất cả Polymer MutationObserver guards
+    document.querySelectorAll("yt-formatted-string").forEach(el => {
+      if (el._feedflixGuard) {
+        try { el._feedflixGuard.disconnect(); } catch(e) {}
+        delete el._feedflixGuard;
+      }
+    });
+
     // Khôi phục tất cả ảnh đã bị swap (tìm bằng marker attribute)
     const swappedImages = document.querySelectorAll("[data-feedflix-original-src]");
     swappedImages.forEach(img => {
@@ -414,13 +586,50 @@ const FeedFlixEngine = {
       }
     });
 
-    // Khôi phục tất cả text đã bị swap
-    const swappedTexts = document.querySelectorAll("[data-feedflix-original-text]");
-    swappedTexts.forEach(el => {
+    // Để khôi phục triệt để các thuộc tính text, runs của Polymer xuyên Shadow DOM,
+    // ta tìm tất cả các thẻ video cards và duyệt phẳng toàn bộ các phần tử con bên trong.
+    const cards = this.findVideoCards();
+    cards.forEach(card => {
+      const allElements = this.flattenDOM(card);
+      allElements.forEach(el => {
+        // Khôi phục text
+        if (el.hasAttribute("data-feedflix-original-text")) {
+          el.textContent = el.getAttribute("data-feedflix-original-text");
+          el.removeAttribute("data-feedflix-original-text");
+          
+          if (el.hasAttribute("data-feedflix-original-text-attr")) {
+            el.setAttribute("text", el.getAttribute("data-feedflix-original-text-attr"));
+            el.removeAttribute("data-feedflix-original-text-attr");
+          }
+          try {
+            if ('text' in el) {
+              el.text = el.textContent;
+            }
+          } catch(e) {}
+        }
+        
+        // Khôi phục runs
+        if (el.hasAttribute("data-feedflix-original-runs")) {
+          try {
+            const originalRuns = JSON.parse(el.getAttribute("data-feedflix-original-runs"));
+            el.runs = originalRuns;
+          } catch(e) {}
+          el.removeAttribute("data-feedflix-original-runs");
+        }
+
+        // Khôi phục title attribute
+        if (el.hasAttribute("data-feedflix-original-title-attr")) {
+          el.setAttribute("title", el.getAttribute("data-feedflix-original-title-attr"));
+          el.removeAttribute("data-feedflix-original-title-attr");
+        }
+      });
+    });
+
+    // Fallback bổ sung cho các phần tử ngoài card nếu có
+    const extraSwappedTexts = document.querySelectorAll("[data-feedflix-original-text]");
+    extraSwappedTexts.forEach(el => {
       el.textContent = el.getAttribute("data-feedflix-original-text");
       el.removeAttribute("data-feedflix-original-text");
-
-      // Khôi phục thuộc tính 'text' của Polymer nếu có
       if (el.hasAttribute("data-feedflix-original-text-attr")) {
         el.setAttribute("text", el.getAttribute("data-feedflix-original-text-attr"));
         el.removeAttribute("data-feedflix-original-text-attr");
@@ -432,11 +641,18 @@ const FeedFlixEngine = {
       } catch(e) {}
     });
 
-    // Khôi phục tất cả title attribute đã bị swap
-    const swappedTitles = document.querySelectorAll("[data-feedflix-original-title-attr]");
-    swappedTitles.forEach(el => {
-      el.setAttribute("title", el.getAttribute("data-feedflix-original-title-attr"));
-      el.removeAttribute("data-feedflix-original-title-attr");
+    // Khôi phục spans bị ẩn (do multi-span description handling)
+    document.querySelectorAll("[data-feedflix-original-display]").forEach(span => {
+      span.style.display = span.getAttribute("data-feedflix-original-display") || "";
+      span.removeAttribute("data-feedflix-original-display");
+    });
+
+    // Khôi phục CSS line-clamp trên description elements
+    document.querySelectorAll(".metadata-snippet-text").forEach(el => {
+      el.style.display = "";
+      el.style.webkitLineClamp = "";
+      el.style.webkitBoxOrient = "";
+      el.style.overflow = "";
     });
 
     // Gỡ badge và highlight
@@ -607,13 +823,9 @@ const FeedFlixEngine = {
         this.applySelectedHighlight();
         this.startDOMObserver(); // Kích hoạt bộ bảo vệ MutationObserver ngay lập tức!
 
-        const sel = this.getSelectors();
-        const titleEl = card.querySelector(sel.title) || card.querySelector(window.YOUTUBE_SELECTORS.fallback.title);
-        const channelEl = card.querySelector(sel.channelName) || card.querySelector(window.YOUTUBE_SELECTORS.fallback.channelName);
-        const descEl = card.querySelector("#description-text yt-formatted-string") ||
-                       card.querySelector("#description-text") ||
-                       card.querySelector(".metadata-snippet-text") ||
-                       card.querySelector("[class*='snippet']");
+        const titleEl = this.findTitleElement(card);
+        const channelEl = this.findChannelElement(card);
+        const descEl = this.findDescriptionElement(card, titleEl, channelEl);
         
         const originalTitle = titleEl ? titleEl.textContent.trim() : "";
         const originalChannel = channelEl ? channelEl.textContent.trim() : "";

@@ -83,5 +83,146 @@
   },
   "reloadPrompt": {
     "message": "FeedFlix cần tải lại trang YouTube này để kết nối môi trường Sandbox. Tải lại trang ngay bây giờ chứ?"
+  },
+  "errOnlyImages": {
+    "message": "Vui lòng chỉ tải lên file hình ảnh!"
+  },
+  "errUploadThumbnailFirst": {
+    "message": "Vui lòng tải lên ảnh Thumbnail nháp trước!"
+  },
+  "errEnterPresetName": {
+    "message": "Vui lòng nhập tên cho Preset!"
+  },
+  "errFreeLimitPresets": {
+    "message": "🔒 Gói Free giới hạn lưu tối đa 1 Preset. Vui lòng nâng cấp Pro!"
+  },
+  "errExtPayOffline": {
+    "message": "ExtPay Server tạm thời ngắt kết nối. Vui lòng thử lại sau!"
+  },
+  "errImageExceedsLimit": {
+    "message": "Hình ảnh \"{{NAME}}\" vượt quá 4MB!"
+  },
+  "errProcessingImages": {
+    "message": "Đang xử lý {{COUNT}} hình ảnh nháp..."
+  },
+  "errImagesUploaded": {
+    "message": "Đã tải thành công {{COUNT}} ảnh! Bấm các mũi tên để duyệt nhanh."
+  },
+  "errProcessError": {
+    "message": "Đã xảy ra lỗi trong quá trình xử lý ảnh!"
+  },
+  "errProcessingAvatar": {
+    "message": "Đang xử lý ảnh avatar..."
+  },
+  "errAvatarSuccess": {
+    "message": "Đã tải avatar thành công!"
+  },
+  "errAvatarError": {
+    "message": "Lỗi khi xử lý avatar!"
+  },
+  "errProcessingMockup": {
+    "message": "Đang chèn mockup..."
+  },
+  "errTargetSelected": {
+    "message": "Đã chọn video ở vị trí #{{INDEX}}! Sẵn sàng chèn mockup."
+  },
+  "errOpeningPayment": {
+    "message": "Đang mở trang thanh toán Stripe Checkout..."
+  },
+  "errPreparingDownload": {
+    "message": "Đang chuẩn bị tải ảnh cho [{{NAME}}]..."
+  },
+  "errDownloadNoThumb": {
+    "message": "Không tìm thấy ảnh thumbnail trong Preset này!"
+  },
+  "errPresetDeleted": {
+    "message": "Đã xóa Preset [{{NAME}}]"
+  },
+  "errSavingPreset": {
+    "message": "Đang lưu Preset..."
+  },
+  "errPresetNoOriginal": {
+    "message": "Không tìm thấy ảnh thumbnail gốc!"
+  },
+  "errPresetSavedSuccess": {
+    "message": "Đã lưu Preset [{{NAME}}] thành công!"
+  },
+  "errPresetSaveError": {
+    "message": "Lỗi khi lưu Preset!"
+  },
+  "errConfirmDeletePreset": {
+    "message": "Bạn có chắc chắn muốn xóa Preset [{{NAME}}] không?"
+  },
+  "titleApplyPreset": {
+    "message": "Áp dụng Preset"
+  },
+  "titleDownloadPreset": {
+    "message": "Tải ảnh gốc"
+  },
+  "titleDeletePreset": {
+    "message": "Xóa Preset"
+  },
+  "presetApplyBtnText": {
+    "message": "Áp dụng"
+  },
+  "presetDownloadBtnText": {
+    "message": "Tải về"
+  },
+  "proLifetimeBadge": {
+    "message": "MUA ĐỨT TRỌN ĐỜI"
+  },
+  "proUpgradeTitle": {
+    "message": "SỞ HỮU TRỌN ĐỜI PRO"
+  },
+  "proUpgradeSubtitle": {
+    "message": "Thanh toán một lần duy nhất, sở hữu mãi mãi. Giới hạn sử dụng trên 7 thiết bị."
+  },
+  "proFeature1": {
+    "message": "Upload Carousel đa ảnh để đổi nhanh & so sánh"
+  },
+  "proFeature2": {
+    "message": "Preset Manager không giới hạn + Tải ảnh HD gốc 1-click"
+  },
+  "proFeature3": {
+    "message": "Bộ lọc visual Pro (Làm mờ, Trắng đen, Giả lập Mobile)"
+  },
+  "proFeature4": {
+    "message": "Lưới so sánh ngách & Trợ lý Vision AI CTR (Sắp ra mắt)"
+  },
+  "upgradeBtnLifetime": {
+    "message": "Sở hữu Trọn đời Pro Ngay"
+  },
+  "licenseHint": {
+    "message": "💡 Mã License Key sẽ gửi về Email của bạn sau khi mua hàng."
+  },
+  "errFreeLimitCarousel": {
+    "message": "🔒 Bản Free giới hạn upload 1 ảnh. Hãy nâng cấp Pro để dùng Carousel thử nghiệm đa ảnh!"
+  },
+  "errConfirmDeactivate": {
+    "message": "Bạn có chắc chắn muốn hủy kích hoạt bản quyền trên thiết bị này?"
+  },
+  "planMonthlyBadge": {
+    "message": "Gói Tháng"
+  },
+  "planMonthlyDesc": {
+    "message": "Tự động gia hạn, hủy bất cứ lúc nào."
+  },
+  "planHotTag": {
+    "message": "TIẾT KIỆM NHẤT"
+  },
+  "planLifetimeBadge": {
+    "message": "Trọn đời"
+  },
+  "planLifetimeDesc": {
+    "message": "Thanh toán 1 lần, sở hữu mãi mãi."
+  },
+  "upgradeBtnMonthly": {
+    "message": "Nâng cấp gói Tháng Pro"
+  },
+  "supportTitle": {
+    "message": "Hỗ trợ & Góp ý"
+  },
+  "supportBtn": {
+    "message": "Gửi Mail Hỗ trợ"
   }
 }

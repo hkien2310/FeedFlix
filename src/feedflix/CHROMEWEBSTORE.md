@@ -35,7 +35,8 @@ Stop relying on static mockup tools. Test your designs in context, next to your 
 - Squint Test (Blur Filter): Blur the feed to test if your thumbnail's focal points and contrast stand out when users scan quickly.
 - Value Contrast (Grayscale Filter): Strip away colors to check the raw brightness contrast and visual hierarchy of your design.
 - Mobile Simulator: Shrink the YouTube feed to a realistic 480px mobile viewport with a sleek mockup frame to preview mobile rendering (70%+ of YouTube traffic).
-- Unlimited Presets: Save, load, and manage unlimited drafts (Free tier limited to 3) to compare multiple visual options.
+- Unlimited Presets: Save, load, and manage unlimited drafts (Free tier limited to 1) to compare multiple visual options.
+- Multi-Thumbnail Carousel: Upload multiple draft thumbnails and quick-swap them on the fly to see which stands out best (Free tier limited to 1 image upload).
 
 How it works:
 1. Open YouTube.
@@ -77,7 +78,8 @@ FeedFlix là một Chrome Extension siêu nhẹ, hoạt động hoàn toàn offl
 - Squint Test (Làm mờ): Làm mờ toàn bộ feed để kiểm tra xem tiêu điểm thị giác và bố cục thumbnail của bạn có đủ nổi bật khi mắt người dùng lướt nhanh qua hay không.
 - Độ tương phản (Trắng đen): Loại bỏ màu sắc để đánh giá độ tương phản sáng tối và phân bổ khối hình của thiết kế.
 - Giả lập hiển thị di động (Mobile Simulator): Thu nhỏ feed YouTube về kích thước 480px di động thực tế với khung viền neon mượt mà (nơi chiếm hơn 70% lượng traffic YouTube).
-- Preset không giới hạn: Lưu trữ, quản lý và nạp lại không giới hạn các bản nháp (bản Free giới hạn 3) để so sánh nhiều phương án thiết kế khác nhau.
+- Preset không giới hạn: Lưu trữ, quản lý và nạp lại không giới hạn các bản nháp (bản Free giới hạn 1) để so sánh nhiều phương án thiết kế khác nhau.
+- Quick-Swap Carousel: Tải lên kéo thả nhiều ảnh nháp cùng lúc và chuyển đổi tức thì trên giao diện YouTube để so sánh trực quan (bản Free giới hạn 1 ảnh upload).
 
 Cách thức hoạt động:
 1. Mở trang YouTube.
@@ -102,8 +104,12 @@ Chrome Web Store Review Team yêu cầu giải trình cụ thể cho từng quy�
     *   *Justification:* "We use the sidePanel API to provide a persistent, non-dismissible configuration dashboard next to the active YouTube tab. This is crucial for enabling drag-and-drop thumbnail uploads and smooth editing without losing state when the user interacts with the live YouTube webpage."
 *   **`tabs`:**
     *   *Justification:* "We require access to the tabs API to query the active tab's URL and safely determine if the user is currently browsing YouTube, allowing us to send the mockup payload to the correct page context. We do not track browsing history."
+*   **`alarms`:**
+    *   *Justification:* "We require the alarms API to run a silent check of the user's Pro license status once every 24 hours in the background, ensuring active premium features remain updated and secure without interfering with the user's active browsing sessions."
 *   **`host_permissions` (`https://*.youtube.com/*`):**
     *   *Justification:* "We require host permissions on YouTube to dynamically inject our content scripts and stylesheet. This allows our extension to overlay the custom Shadow DOM mockup onto selected YouTube video elements in real-time."
+*   **`host_permissions` (`https://api.lemonsqueezy.com/*`):**
+    *   *Justification:* "We require host permissions for the LemonSqueezy API to safely send network requests directly from the extension to activate, validate, and deactivate the user's Pro license key securely without requiring middleman servers."
 
 ---
 
@@ -119,7 +125,7 @@ Last Updated: 2026-05-28
 FeedFlix values your privacy above all else. We do NOT collect, store, or transmit any of your personal data, browser history, images, or metadata. Mọi hoạt động tải lên hình ảnh nháp và chỉnh sửa tiêu đề diễn ra hoàn toàn offline và cục bộ bên trong trình duyệt của bạn.
 
 2. Third-Party Services (Payment)
-We use ExtensionPay.com (a Stripe-backed service) to process paid subscriptions and lifetime licenses securely. When you upgrade to Pro, ExtensionPay directly handles your payment details in compliance with PCI DSS standards. FeedFlix never has access to your credit card, banking, or Stripe account details.
+We use LemonSqueezy.com (a secure global Merchant of Record) to process paid subscriptions and lifetime licenses securely. When you upgrade to Pro, LemonSqueezy handles all payment details, taxes, and invoicing in compliance with PCI DSS standards. FeedFlix never has access to your credit card or banking information.
 
 3. Changes to This Policy
 We may update this privacy policy from time to time. Any changes will be reflected on this page with an updated revision date.
