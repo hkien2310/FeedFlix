@@ -45,18 +45,18 @@ const YOUTUBE_SELECTORS = {
   }
 };
 
-// Cấu hình URL thanh toán LemonSqueezy của bạn
-const LEMONSQUEEZY_LIFETIME_URL = "https://coslientlab.lemonsqueezy.com/checkout/buy/9b4d7a62-1ef5-4a76-b758-404b2f76a27f";
-const LEMONSQUEEZY_MONTHLY_URL = "https://coslientlab.lemonsqueezy.com/checkout/buy/9b4d7a62-1ef5-4a76-b758-404b2f76a27f"; // Cả hai gói đều hướng về link thanh toán chính
+// Cấu hình URL thanh toán Gumroad của bạn
+const GUMROAD_PRODUCT_URL = "https://hkien2310.gumroad.com/l/feedflix"; // Link sản phẩm Gumroad chính thức của bạn
+const GUMROAD_PRODUCT_PERMALINK = "feedflix"; // Phần sau chữ /l/ trong link Gumroad của bạn (mã định danh sản phẩm)
 
 // Export vào ngữ cảnh browser/content-script
 if (typeof window !== "undefined") {
   window.YOUTUBE_SELECTORS = YOUTUBE_SELECTORS;
-  window.LEMONSQUEEZY_LIFETIME_URL = LEMONSQUEEZY_LIFETIME_URL;
-  window.LEMONSQUEEZY_MONTHLY_URL = LEMONSQUEEZY_MONTHLY_URL;
+  window.GUMROAD_PRODUCT_URL = GUMROAD_PRODUCT_URL;
+  window.GUMROAD_PRODUCT_PERMALINK = GUMROAD_PRODUCT_PERMALINK;
 }
 
 // Export module nếu trong môi trường test/Node
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { YOUTUBE_SELECTORS, LEMONSQUEEZY_LIFETIME_URL, LEMONSQUEEZY_MONTHLY_URL };
+  module.exports = { YOUTUBE_SELECTORS, GUMROAD_PRODUCT_URL, GUMROAD_PRODUCT_PERMALINK };
 }

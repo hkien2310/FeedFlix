@@ -72,7 +72,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const elProSection = document.querySelector(".pro-section");
 
 
-  let proUnlocked = false; // Mặc định là false cho Free Tier
+  let proUnlocked = true; // MỞ KHÓA PRO CỤC BỘ DÀNH CHO BẠN SỬ DỤNG
 
   // Khởi tạo Trạng thái ban đầu từ Storage và đồng bộ hóa License
   await initPanelState();
@@ -590,7 +590,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  // --- LOGIC 10: LEMONSQUEEZY LICENSE KEY SYSTEM (PHASE 3) ---
+  // --- LOGIC 10: GUMROAD LICENSE KEY SYSTEM (PHASE 3) ---
 
   async function syncLicenseStatus() {
     if (typeof FeedFlixLicense === "undefined") return;
@@ -778,14 +778,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (btnUpgrade) {
           btnUpgrade.addEventListener("click", () => {
-            let checkoutUrl;
-            if (selectedPlan === "monthly") {
-              checkoutUrl = window.LEMONSQUEEZY_MONTHLY_URL && !window.LEMONSQUEEZY_MONTHLY_URL.includes("placeholder")
-                ? window.LEMONSQUEEZY_MONTHLY_URL
-                : (window.LEMONSQUEEZY_LIFETIME_URL || "https://coslientlab.lemonsqueezy.com/checkout/buy/9b4d7a62-1ef5-4a76-b758-404b2f76a27f");
-            } else {
-              checkoutUrl = window.LEMONSQUEEZY_LIFETIME_URL || "https://coslientlab.lemonsqueezy.com/checkout/buy/9b4d7a62-1ef5-4a76-b758-404b2f76a27f";
-            }
+            const checkoutUrl = window.GUMROAD_PRODUCT_URL || "https://hkien2310.gumroad.com/l/feedflix";
             chrome.tabs.create({ url: checkoutUrl });
           });
         }
@@ -899,6 +892,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (typeof FeedFlixLicense !== "undefined") {
       await syncLicenseStatus();
     }
+    
+    proUnlocked = true; // MỞ KHÓA PRO CỤC BỘ DÀNH CHO BẠN SỬ DỤNG
+    updateProFeaturesUI();
 
     await renderPresets();
   }

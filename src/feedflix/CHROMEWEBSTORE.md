@@ -108,24 +108,24 @@ Chrome Web Store Review Team yêu cầu giải trình cụ thể cho từng quy�
     *   *Justification:* "We require the alarms API to run a silent check of the user's Pro license status once every 24 hours in the background, ensuring active premium features remain updated and secure without interfering with the user's active browsing sessions."
 *   **`host_permissions` (`https://*.youtube.com/*`):**
     *   *Justification:* "We require host permissions on YouTube to dynamically inject our content scripts and stylesheet. This allows our extension to overlay the custom Shadow DOM mockup onto selected YouTube video elements in real-time."
-*   **`host_permissions` (`https://api.lemonsqueezy.com/*`):**
-    *   *Justification:* "We require host permissions for the LemonSqueezy API to safely send network requests directly from the extension to activate, validate, and deactivate the user's Pro license key securely without requiring middleman servers."
+*   **`host_permissions` (`https://api.gumroad.com/*`):**
+    *   *Justification:* "We require host permissions for the Gumroad API to safely send network requests directly from the extension to verify the user's Pro license key securely without requiring middleman servers."
 
 ---
 
 ## 🛡️ 3. Privacy Policy (Chính sách quyền riêng tư)
 
-*Copy đoạn văn dưới đây đưa lên trang Privacy Policy của bạn (ví dụ host trên GitHub Pages hoặc Notion):*
+*Copy đoạn văn dưới đây đưa lên trang Privacy Policy của bạn (ví dụ host trên GitHub Pages hoặc Gist):*
 
 ```
 Privacy Policy for FeedFlix: YouTube Thumbnail & CTR Sandbox
-Last Updated: 2026-05-28
+Last Updated: 2026-06-03
 
 1. Data Collection & Privacy
 FeedFlix values your privacy above all else. We do NOT collect, store, or transmit any of your personal data, browser history, images, or metadata. Mọi hoạt động tải lên hình ảnh nháp và chỉnh sửa tiêu đề diễn ra hoàn toàn offline và cục bộ bên trong trình duyệt của bạn.
 
 2. Third-Party Services (Payment)
-We use LemonSqueezy.com (a secure global Merchant of Record) to process paid subscriptions and lifetime licenses securely. When you upgrade to Pro, LemonSqueezy handles all payment details, taxes, and invoicing in compliance with PCI DSS standards. FeedFlix never has access to your credit card or banking information.
+We use Gumroad.com (a secure global Merchant of Record) to process paid subscriptions and lifetime licenses securely. When you upgrade to Pro, Gumroad handles all payment details, taxes, and invoicing in compliance with PCI DSS standards. FeedFlix never has access to your credit card or banking information.
 
 3. Changes to This Policy
 We may update this privacy policy from time to time. Any changes will be reflected on this page with an updated revision date.

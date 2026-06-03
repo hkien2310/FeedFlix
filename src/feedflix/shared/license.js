@@ -5,10 +5,10 @@
  */
 
 const FeedFlixLicense = {
-  API_BASE: "https://api.lemonsqueezy.com/v1/licenses",
+  API_BASE: "https://api.gumroad.com/v2/licenses",
 
   /**
-   * Gọi API LemonSqueezy
+   * Gọi API Gumroad
    */
   async _post(endpoint, bodyParams) {
     try {
@@ -23,76 +23,66 @@ const FeedFlixLicense = {
       return await response.json();
     } catch (error) {
       console.error(`FeedFlixLicense: API Error [${endpoint}]:`, error);
-      return { success: false, error: error.message || "Network error" };
+      return { success: false, message: error.message || "Network error" };
     }
   },
 
   /**
-   * Kích hoạt License Key cho thiết bị hiện tại (Instance)
+   * Kích hoạt License Key (Gumroad increment_uses_count = true)
    */
   async activate(licenseKey) {
     if (!licenseKey) return { success: false, error: "License key is required" };
     
-    // Tạo tên thiết bị ngẫu nhiên hoặc lấy thông tin trình duyệt để dễ quản lý trong dashboard
-    const platform = typeof navigator !== "undefined" ? navigator.platform : "Chrome Extension";
-    const instanceName = `FeedFlix on ${platform} (${Math.random().toString(36).substring(2, 8).toUpperCase()})`;
+    const productPermalink = typeof window !== "undefined" && window.GUMROAD_PRODUCT_PERMALINK
+      ? window.GUMROAD_PRODUCT_PERMALINK
+      : "feedflix";
 
-    const result = await this._post("activate", {
+    const result = await this._post("verify", {
+      product_permalink: productPermalink,
       license_key: licenseKey,
-      instance_name: instanceName
+      increment_uses_count: "true"
     });
 
-    if (result && result.activated) {
-      const instanceId = result.instance ? result.instance.id : null;
-      await this.save(licenseKey, instanceId, true, result);
+    if (result && result.success) {
+      // Gumroad không có instanceId như LemonSqueezy, ta dùng purchase.id làm instance ID
+      const purchaseId = result.purchase ? result.purchase.id : "GUMROAD_GENERIC";
+      await this.save(licenseKey, purchaseId, true, result);
       return { success: true, data: result };
     }
 
-    const errorMsg = result.error || (result.meta && result.meta.error) || "Không thể kích hoạt mã bản quyền này.";
+    const errorMsg = result.message || "Mã bản quyền không hợp lệ hoặc đã đạt giới hạn sử dụng.";
     return { success: false, error: errorMsg };
   },
 
   /**
-   * Kiểm tra tính hợp lệ của License Key (không tăng lượt dùng)
+   * Kiểm tra tính hợp lệ của License Key mà không tăng lượt sử dụng (Gumroad increment_uses_count = false)
    */
   async validate(licenseKey, instanceId = null) {
     if (!licenseKey) return { success: false, error: "License key is required" };
 
-    const params = { license_key: licenseKey };
-    if (instanceId) {
-      params.instance_id = instanceId;
-    }
+    const productPermalink = typeof window !== "undefined" && window.GUMROAD_PRODUCT_PERMALINK
+      ? window.GUMROAD_PRODUCT_PERMALINK
+      : "feedflix";
 
-    const result = await this._post("validate", params);
+    const result = await this._post("verify", {
+      product_permalink: productPermalink,
+      license_key: licenseKey,
+      increment_uses_count: "false"
+    });
 
-    if (result && result.valid) {
+    if (result && result.success) {
       return { success: true, data: result };
     }
 
-    return { success: false, error: result.error || "Mã bản quyền không còn hoạt động hoặc không hợp lệ." };
+    return { success: false, error: result.message || "Mã bản quyền không còn hoạt động hoặc không hợp lệ." };
   },
 
   /**
-   * Hủy kích hoạt License Key để chuyển sang máy khác
+   * Hủy kích hoạt License Key (Gumroad không hỗ trợ hủy từ client, ta chỉ xóa offline cache)
    */
   async deactivate(licenseKey, instanceId) {
-    if (!licenseKey || !instanceId) {
-      return { success: false, error: "Missing required parameters" };
-    }
-
-    const result = await this._post("deactivate", {
-      license_key: licenseKey,
-      instance_id: instanceId
-    });
-
-    // Bất kể API trả về gì, ta xóa local storage để đưa về bản FREE
     await this.clear();
-
-    if (result && result.deactivated) {
-      return { success: true, data: result };
-    }
-
-    return { success: false, error: result.error || "Lỗi khi hủy kích hoạt bản quyền." };
+    return { success: true };
   },
 
   /**
@@ -105,10 +95,10 @@ const FeedFlixLicense = {
         instanceId,
         isValid,
         lastChecked: Date.now(),
-        productName: apiResponse?.meta?.product_name || "FeedFlix Pro",
-        storeId: apiResponse?.meta?.store_id || null,
-        productId: apiResponse?.meta?.product_id || null,
-        customerEmail: apiResponse?.meta?.customer_email || null
+        productName: apiResponse?.purchase?.product_name || "FeedFlix Pro",
+        storeId: null,
+        productId: apiResponse?.purchase?.product_id || null,
+        customerEmail: apiResponse?.purchase?.email || null
       };
 
       if (typeof FeedFlixStorage !== "undefined") {
